@@ -1,0 +1,702 @@
+{
+  "1": [
+    {
+      "date": "2026-01-15",
+      "description": "Salary Deposit",
+      "amount": 500000
+    },
+    {
+      "date": "2026-01-20",
+      "description": "Transfer to Rachidatou",
+      "amount": -50000
+    },
+    {
+      "date": "2026-02-06T11:45:41.013079",
+      "description": "Transfer to user 5",
+      "amount": -5000.0
+    },
+    {
+      "date": "2026-02-06T11:54:01.150291",
+      "description": "Transfer to user 2",
+      "amount": -30.0
+    },
+    {
+      "date": "2026-02-06T11:55:32.734781",
+      "description": "Transfer to user 3",
+      "amount": -5000.0
+    },
+    {
+      "date": "2026-02-06T12:06:23.650877",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:06:23.654912",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.085360",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.086901",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.105906",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.106995",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.126030",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.126814",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.139042",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.140387",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.153929",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.155219",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.171167",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.172184",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.190159",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.192290",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.226021",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.226998",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.245037",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.249506",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.275628",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.277246",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.301455",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.303733",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.324274",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.326611",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.352314",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.354066",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.385107",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.387049",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.409842",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.411427",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.428863",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.439571",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.459123",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.461038",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.476889",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.478672",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.501302",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.502762",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.524129",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:07.526668",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T12:07:39.481160",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T12:07:39.484150",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:32.972572",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:32.976261",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:32.985889",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:32.987040",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:32.995256",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:32.996468",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.004858",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.006022",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.015183",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.016730",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.027351",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.028626",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.037083",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.038247",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.048139",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.049553",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.058521",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.060080",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.069423",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.070703",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.082305",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.083542",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.093058",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.094475",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.103361",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.104646",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.114055",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.115475",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.125457",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.127069",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.136613",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.138201",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.147495",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.149084",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.158736",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.160440",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.169584",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.170993",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.182703",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:24:33.184443",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:25:01.393639",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:25:01.395626",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:42:01.992422",
+      "description": "Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:42:01.995134",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:44:35.144240",
+      "description": "Secure Transfer from user 2",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-06T15:44:59.115973",
+      "description": "Secure Transfer from user 2",
+      "amount": 1000.0
+    },
+    {
+      "date": "2026-02-06T15:45:19.765568",
+      "description": "Secure Transfer from user 2",
+      "amount": 10000.0
+    },
+    {
+      "date": "2026-02-07T00:05:08.282224",
+      "description": "Secure Transfer to user 5",
+      "amount": -40000.0
+    },
+    {
+      "date": "2026-02-07T00:10:28.341044",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T00:10:28.346641",
+      "description": "Secure Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T00:10:28.411994",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T00:10:28.415736",
+      "description": "Secure Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T00:10:28.613633",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T00:10:28.625158",
+      "description": "Secure Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T00:10:28.798591",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T00:10:28.804892",
+      "description": "Secure Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T00:11:06.935994",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T00:11:06.942307",
+      "description": "Secure Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T00:11:06.969518",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T00:11:06.974567",
+      "description": "Secure Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T00:11:06.996353",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T00:11:06.998485",
+      "description": "Secure Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T00:11:07.024903",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T00:11:07.027693",
+      "description": "Secure Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T00:20:23.913242",
+      "description": "Secure Transfer to user 3",
+      "amount": -60000.0
+    },
+    {
+      "date": "2026-02-07T01:00:19.022341",
+      "description": "Transfer to user 2",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T01:00:19.054077",
+      "description": "Transfer to user 2",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-07T01:11:19.516460",
+      "description": "Transfer to user 4",
+      "amount": -6000.0
+    },
+    {
+      "date": "2026-02-07T01:11:36.312983",
+      "description": "Transfer to user 5",
+      "amount": -7000.0
+    },
+    {
+      "date": "2026-02-07T01:12:00.008210",
+      "description": "Transfer to user 5",
+      "amount": -5666.0
+    },
+    {
+      "date": "2026-02-07T01:27:09.418142",
+      "description": "Transfer to user 5",
+      "amount": -6000.0
+    }
+  ],
+  "2": [
+    {
+      "date": "2026-01-10",
+      "description": "Orange Money Transfer",
+      "amount": -5000
+    },
+    {
+      "date": "2026-01-25",
+      "description": "Netflix Subscription",
+      "amount": -8000
+    },
+    {
+      "date": "2026-02-06T11:54:01.153901",
+      "description": "Transfer from user 1",
+      "amount": 30.0
+    },
+    {
+      "date": "2026-02-06T15:44:35.142442",
+      "description": "Secure Transfer to user 1",
+      "amount": -100.0
+    },
+    {
+      "date": "2026-02-06T15:44:59.114379",
+      "description": "Secure Transfer to user 1",
+      "amount": -1000.0
+    },
+    {
+      "date": "2026-02-06T15:45:19.763872",
+      "description": "Secure Transfer to user 1",
+      "amount": -10000.0
+    },
+    {
+      "date": "2026-02-07T01:00:19.026776",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T01:00:19.056528",
+      "description": "Transfer from user 1",
+      "amount": 100.0
+    },
+    {
+      "date": "2026-02-07T01:03:24.419211",
+      "description": "Secure Transfer to user 5",
+      "amount": -7000.0
+    }
+  ],
+  "3": [
+    {
+      "date": "2026-02-06T11:55:32.735896",
+      "description": "Transfer from user 1",
+      "amount": 5000.0
+    },
+    {
+      "date": "2026-02-07T00:20:23.919377",
+      "description": "Secure Transfer from user 1",
+      "amount": 60000.0
+    }
+  ],
+  "4": [
+    {
+      "date": "2026-02-07T01:11:19.520693",
+      "description": "Transfer from user 1",
+      "amount": 6000.0
+    }
+  ],
+  "5": [
+    {
+      "date": "2026-02-06T11:45:41.014491",
+      "description": "Transfer from user 1",
+      "amount": 5000.0
+    },
+    {
+      "date": "2026-02-07T00:05:08.288059",
+      "description": "Secure Transfer from user 1",
+      "amount": 40000.0
+    },
+    {
+      "date": "2026-02-07T01:03:24.421435",
+      "description": "Secure Transfer from user 2",
+      "amount": 7000.0
+    },
+    {
+      "date": "2026-02-07T01:11:36.315648",
+      "description": "Transfer from user 1",
+      "amount": 7000.0
+    },
+    {
+      "date": "2026-02-07T01:12:00.011380",
+      "description": "Transfer from user 1",
+      "amount": 5666.0
+    },
+    {
+      "date": "2026-02-07T01:27:09.424096",
+      "description": "Transfer from user 1",
+      "amount": 6000.0
+    }
+  ]
+}

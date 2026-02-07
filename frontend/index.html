@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>ESMTbanqueSecure - Tableau de Bord Cyber SOC</title>
+    <link rel="stylesheet" href="style.css?v=20260207v3">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>ESMTbanqueSecure</h1>
+            <p>Plateforme de Démonstration de Sécurité Twin-API</p>
+            <p>Comparaison <span style="color: #ff0000;">API Vulnérable (V1)</span> vs <span style="color: #00ff41;">API Zero-Trust (V2)</span></p>
+        </header>
+
+        <!-- Panneau de contrôle -->
+        <div class="sidebar">
+            <h3>Panneau de Contrôle</h3>
+            
+            <div class="control-group">
+                <label>Version API Cible: <span id="versionBadge" class="status-badge vulnerable">V1 - VULNÉRABLE</span></label>
+                <div class="radio-group">
+                    <label>
+                        <input type="radio" name="version" value="v1" checked onchange="setTargetVersion('v1')">
+                        V1 - Non Sécurisée
+                    </label>
+                    <label>
+                        <input type="radio" name="version" value="v2" onchange="setTargetVersion('v2')">
+                        V2 - Sécurisée
+                    </label>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Sélection Rapide d'Utilisateur</label>
+                <select id="userSelector" onchange="quickLogin()">
+                    <option value="">-- Sélectionnez un Utilisateur --</option>
+                </select>
+                <small style="color: #8b949e; display: block; margin-top: 5px;">
+                    Remplit automatiquement le formulaire de connexion
+                </small>
+            </div>
+        </div>
+
+        <!-- Onglets -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('bankTab')">Opérations Bancaires</button>
+            <button class="tab-button" onclick="switchTab('attackTab')">Laboratoire d'Attaques</button>
+            <button class="tab-button" onclick="switchTab('auditTab')">Audit de Sécurité</button>
+        </div>
+
+        <!-- Onglet Banque -->
+        <div id="bankTab" class="tab-content active">
+            <!-- Connexion -->
+            <div class="card">
+                <h3>Connexion</h3>
+                <div class="form-group">
+                    <label>Nom d'utilisateur</label>
+                    <input type="text" id="loginUsername" placeholder="Entrez le nom d'utilisateur">
+                </div>
+                <div class="form-group">
+                    <label>Mot de passe</label>
+                    <input type="password" id="loginPassword" placeholder="Entrez le mot de passe">
+                </div>
+                <button onclick="login()">Se Connecter</button>
+                <div id="loginResult" class="result"></div>
+            </div>
+
+            <!-- Profil -->
+            <div class="card">
+                <h3>Voir le Profil</h3>
+                <button id="profileBtn" onclick="getProfile()" disabled>Obtenir Mon Profil</button>
+                <div id="profileResult" class="result"></div>
+            </div>
+
+            <!-- Transfert -->
+            <div class="card">
+                <h3>Envoyer de l'Argent</h3>
+                <div class="form-group">
+                    <label>ID Utilisateur Destinataire</label>
+                    <input type="number" id="toUserId" placeholder="ID du destinataire">
+                </div>
+                <div class="form-group">
+                    <label>Montant (FCFA)</label>
+                    <input type="number" id="amount" placeholder="Montant à transférer">
+                </div>
+                <button id="transferBtn" onclick="sendMoney()" disabled>Envoyer l'Argent</button>
+                <div id="transferResult" class="result"></div>
+            </div>
+        </div>
+
+        <!-- Onglet Laboratoire d'Attaques -->
+        <div id="attackTab" class="tab-content">
+            <div class="card">
+                <h3>Centre de Simulation d'Attaques</h3>
+                <p style="color: #8b949e; margin-bottom: 20px;">
+                    Exécutez des scénarios d'attaques réels pour tester les vulnérabilités de l'API. Connectez-vous d'abord pour activer les attaques.
+                </p>
+
+                <div class="attack-grid">
+                    <!-- Attaque BOLA -->
+                    <div class="attack-card">
+                        <h4>Attaque BOLA / IDOR</h4>
+                        <p>
+                            <strong>Cible:</strong> Voler les données sensibles de Rachidatou (ID: 2)<br>
+                            <strong>Méthode:</strong> Manipuler le paramètre user_id<br>
+                            <strong>Recommandation:</strong> Se connecter en tant que Marmoha (Attaquant)
+                        </p>
+                        <button class="danger" onclick="runBOLAAttack()">Exécuter l'Attaque BOLA</button>
+                        <div id="bolaResult" class="result"></div>
+                    </div>
+
+                    <!-- Attaque Force Brute -->
+                    <div class="attack-card">
+                        <h4>Attaque Force Brute / DoS</h4>
+                        <p>
+                            <strong>Cible:</strong> Submerger l'endpoint de transfert<br>
+                            <strong>Méthode:</strong> Envoyer 20 requêtes en &lt;2 secondes<br>
+                            <strong>Attendu:</strong> V1 accepte tout, V2 limite le débit
+                        </p>
+                        <button class="danger" onclick="runBruteForceAttack()">Exécuter Force Brute</button>
+                        <div id="bruteforceResult" class="result"></div>
+                    </div>
+
+                    <!-- Attaque Replay -->
+                    <div class="attack-card">
+                        <h4>Attaque par Rejeu (Replay)</h4>
+                        <p>
+                            <strong>Cible:</strong> Renvoyer une requête de transfert expirée<br>
+                            <strong>Méthode:</strong> Attendre 11s, rejouer avec ancien timestamp<br>
+                            <strong>Prérequis:</strong> Envoyer de l'argent d'abord pour capturer la requête
+                        </p>
+                        <button class="warning" onclick="runReplayAttack()">Exécuter Attaque Replay</button>
+                        <div id="replayResult" class="result"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Onglet Audit -->
+        <div id="auditTab" class="tab-content">
+            <!-- Zone A: Audit Statique (SAST) avec Bandit -->
+            <div class="card">
+                <h3>Audit Statique de Code (SAST - Bandit)</h3>
+                <p style="color: #8b949e; margin-bottom: 15px;">
+                    Exécuter le scanner d'analyse statique Bandit sur le code backend.
+                </p>
+                <button onclick="runAudit()">Lancer le Scan de Sécurité</button>
+                
+                <div class="terminal" id="auditTerminal">
+                    <div class="terminal-line">Prêt à scanner. Cliquez sur "Lancer le Scan de Sécurité" pour commencer.</div>
+                </div>
+            </div>
+
+            <!-- Zone B: Pipeline Automatisé (DAST avec Pytest) -->
+            <div class="card">
+                <h3>Pipeline d'Audit Automatisé (DAST - Pytest)</h3>
+                <p style="color: #8b949e; margin-bottom: 15px;">
+                    Exécuter les tests de sécurité automatisés pour valider V1 (vulnérable) et V2 (sécurisé).
+                </p>
+                <button onclick="runTests()">Lancer le Pipeline de Tests</button>
+                
+                <div id="pipelineStatus" class="pipeline-status">
+                    <div class="terminal-line">En attente du lancement du pipeline...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=20260207v3"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+{
+  "1": {
+    "id": 1,
+    "username": "ibnou",
+    "password": "$2b$12$Lp7QvSHlVzvHjy1XFi/1cOhuoql0aesPq0e2yRj8kFZwPSE401rbm",
+    "role": "user",
+    "balance": 881404.0,
+    "is_active": true,
+    "email": "ibnou@esmtbanque.sn",
+    "address": "ESMT Dakar, Senegal",
+    "iban": "SN76 0000 1111 2222"
+  },
+  "2": {
+    "id": 2,
+    "username": "rachidatou",
+    "password": "$2b$12$WnNogvCRNaays1FCfizV9Ofx66z/GV3eCBlrPOBeotb6W0nMU4Sqi",
+    "role": "user",
+    "balance": 57130.0,
+    "is_active": true,
+    "email": "rachou.pro@gmail.com",
+    "address": "Villa 145, Sicap Liberté, Dakar",
+    "iban": "SN76 1234 5678 9012"
+  },
+  "3": {
+    "id": 3,
+    "username": "marmoha",
+    "password": "$2b$12$JhhFlqm79wBWLvGEhQZnWuFaI5.7sQrck/DwyOswSfKeKex6/Vvh2",
+    "role": "user",
+    "balance": 65500.0,
+    "is_active": true,
+    "email": "marmoha@darkweb.xyz",
+    "address": "Unknown Location",
+    "iban": "SN76 9999 8888 7777"
+  },
+  "4": {
+    "id": 4,
+    "username": "moussa",
+    "password": "$2b$12$rHGvRfs6HP.Q1mbuQfaL3.SaL90dh4pCEYKmgJPx/VvjKo0kOrHze",
+    "role": "user",
+    "balance": 6000.0,
+    "is_active": false,
+    "email": "moussa@blocked.sn",
+    "address": "Banned Address",
+    "iban": "SN76 0000 0000 0000"
+  },
+  "5": {
+    "id": 5,
+    "username": "mahamadou",
+    "password": "$2b$12$lDvDeugu4Iu7MJ5Bo6.z9OZ0vp0ys7l1I7sicdd2BabaU4z5GXzvm",
+    "role": "user",
+    "balance": 270666.0,
+    "is_active": true,
+    "email": "mahamadou@esmtbanque.sn",
+    "address": "Dakar City Center",
+    "iban": "SN76 5555 4444 3333"
+  }
+}

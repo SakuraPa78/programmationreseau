@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Attaques - ESMTbanqueSecure</title>
+    <style>
+        body { font-family: Arial; margin: 20px; background: #1e1e1e; color: #e0e0e0; }
+        .result { margin: 10px 0; padding: 10px; border: 1px solid #444; background: #2d2d2d; border-radius: 4px; }
+        .success { border-color: #00ff41; color: #00ff41; }
+        .error { border-color: #ff0000; color: #ff8080; }
+        button { padding: 8px 15px; background: #0d47a1; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #1565c0; }
+        pre { background: #0d0d0d; padding: 10px; border-radius: 4px; overflow-x: auto; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <h1>Test Attaques ESMTbanqueSecure</h1>
+    <p>Cliquez sur les boutons pour tester les attaques:</p>
+    
+    <button onclick="testBOLA()">Test BOLA Attack</button>
+    <button onclick="testBruteforce()">Test Brute Force</button>
+    <button onclick="testReplay()">Test Replay</button>
+    
+    <div id="result" class="result" style="display:none;"></div>
+    
+    <script>
+        async function testAttack(scriptName, title) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `<p>En cours...</p>`;
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result';
+            
+            try {
+                const response = await fetch('http://localhost:8000/system/simulation', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        script_name: scriptName,
+                        target_url: 'http://localhost:8000/v1',
+                        token: ''
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `<h3>${title} - SUCCESS ✓</h3>
+                        <p>${data.message}</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `<h3>${title} - FAILED ✗</h3>
+                        <p>${data.message || data.error}</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `<h3>${title} - ERROR</h3><p>${error.message}</p>`;
+            }
+        }
+        
+        function testBOLA() { testAttack('bola', 'BOLA/IDOR Attack'); }
+        function testBruteforce() { testAttack('bruteforce', 'Brute Force Attack'); }
+        function testReplay() { testAttack('replay', 'Replay Attack'); }
+    </script>
+</body>
+</html>

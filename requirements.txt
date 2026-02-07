@@ -1,0 +1,29 @@
+# ESMTbanqueSecure - Python Dependencies
+# Twin-API Security Demonstration Platform
+
+# FastAPI Framework
+fastapi>=0.100.0
+uvicorn[standard]>=0.27.0
+
+# HTTP Requests (for attack scripts)
+requests
+
+# Rate Limiting
+slowapi
+
+# JWT Authentication
+python-jose[cryptography]
+
+# Password Hashing
+passlib[bcrypt]
+
+# Security Scanner
+bandit
+
+# Automated Testing
+pytest
+pytest-json-report
+httpx
+
+# Additional Dependencies
+python-multipart

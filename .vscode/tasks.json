@@ -1,0 +1,72 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Restart ESMTbanqueSecure Services",
+			"type": "shell",
+			"command": "cd '/Users/a/Documents/CoursMaster1_ESMT/Course_Programmation_Network/prog 2' && python3 services/auth_service/main.py & sleep 1 && python3 services/user_service/main.py & sleep 1 && python3 services/transaction_service/main.py & sleep 1 && python3 gateway/main.py",
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Test Gateway Login",
+			"type": "shell",
+			"command": "cd /tmp && curl -s -X POST http://127.0.0.1:8000/login -H 'Content-Type: application/json' -d '{\"username\":\"marmoha\",\"password\":\"hacker123\"}' && echo '' && echo '✅ Login test successful'",
+			"problemMatcher": []
+		},
+		{
+			"label": "Bandit Security Scan",
+			"type": "shell",
+			"command": "cd '/Users/a/Documents/CoursMaster1_ESMT/Course_Programmation_Network/prog 2' && bandit -f json services/user_service/main.py 2>/dev/null | python3 -c \"import sys,json; data=json.load(sys.stdin); results=[r for r in data.get('results',[]) if 'binding' in r.get('issue_text','').lower()]; print(f'Found {len(results)} binding issues'); [print(f'  [{r.get(\\\"issue_severity\\\")}] {r.get(\\\"issue_cwe\\\")} - Line {r.get(\\\"line_number\\\")}') for r in results] if results else print('✅ No binding issues found!')\"",
+			"problemMatcher": []
+		},
+		{
+			"label": "Bandit Full Scan",
+			"type": "shell",
+			"command": "cd '/Users/a/Documents/CoursMaster1_ESMT/Course_Programmation_Network/prog 2' && echo '=== Scanning all services ===' && for service in services/*/main.py; do echo -n \"$service: \"; bandit -f json \"$service\" 2>/dev/null | python3 -c \"import sys,json; data=json.load(sys.stdin); binding=[r for r in data.get('results',[]) if 'binding' in r.get('issue_text','').lower()]; print(f'{len(binding)} binding issues' if binding else '✅ OK')\"; done",
+			"problemMatcher": []
+		},
+		{
+			"label": "Check Frontend Server",
+			"type": "shell",
+			"command": "lsof -i :3000 2>/dev/null | head -5 || echo 'Port 3000 is not in use'",
+			"problemMatcher": []
+		},
+		{
+			"label": "Test Frontend Content",
+			"type": "shell",
+			"command": "curl -s http://127.0.0.1:3000/ 2>&1 | head -30",
+			"problemMatcher": []
+		},
+		{
+			"label": "Restart Frontend Server",
+			"type": "shell",
+			"command": "ps aux | grep ':3000\\|python.*3000' | grep -v grep | awk '{print $2}' | xargs kill -9 2>/dev/null; sleep 1; cd '/Users/a/Documents/CoursMaster1_ESMT/Course_Programmation_Network/prog 2/frontend' && python3 -m http.server 3000 --bind 127.0.0.1 > /tmp/frontend.log 2>&1 &",
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify Frontend Fixes",
+			"type": "shell",
+			"command": "curl -s http://127.0.0.1:3000/script.js 2>&1 | grep -c 'toFixed'",
+			"problemMatcher": []
+		},
+		{
+			"label": "Restart Gateway with Tests Update",
+			"type": "shell",
+			"command": "lsof -i :8000 2>/dev/null | tail -1 | awk '{print $2}' | xargs kill -9 2>/dev/null; sleep 1; cd '/Users/a/Documents/CoursMaster1_ESMT/Course_Programmation_Network/prog 2' && python3 gateway/main.py > /tmp/gateway.log 2>&1 &",
+			"problemMatcher": []
+		},
+		{
+			"label": "Test Endpoint Differentiation",
+			"type": "shell",
+			"command": "sleep 3 && echo '=== TEST ENDPOINT V1 ===' && curl -s -X POST http://127.0.0.1:8000/system/tests -H 'Content-Type: application/json' -d '{\"version\":\"v1\"}' | python3 -m json.tool | head -30 && echo '' && echo '=== TEST ENDPOINT V2 ===' && curl -s -X POST http://127.0.0.1:8000/system/tests -H 'Content-Type: application/json' -d '{\"version\":\"v2\"}' | python3 -m json.tool | head -30",
+			"problemMatcher": []
+		},
+		{
+			"label": "Test Final v1 vs v2",
+			"type": "shell",
+			"command": "lsof -i :8000 2>/dev/null | tail -1 | awk '{print $2}' | xargs kill -9 2>/dev/null; sleep 2; cd '/Users/a/Documents/CoursMaster1_ESMT/Course_Programmation_Network/prog 2' && python3 gateway/main.py > /tmp/gateway.log 2>&1 & sleep 2 && echo '=== TEST V1 ===' && curl -s -X POST http://127.0.0.1:8000/system/tests -H 'Content-Type: application/json' -d '{\"version\":\"v1\"}' | python3 -m json.tool && echo '' && echo '=== TEST V2 ===' && curl -s -X POST http://127.0.0.1:8000/system/tests -H 'Content-Type: application/json' -d '{\"version\":\"v2\"}' | python3 -m json.tool",
+			"problemMatcher": []
+		}
+	]
+}
