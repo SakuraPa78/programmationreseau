@@ -255,6 +255,19 @@ async function getProfile() {
             }
             
             profileDiv.innerHTML = profileHTML;
+            
+            // Afficher le conteneur du monitoring des transactions
+            document.getElementById('userTransactionMonitor').style.display = 'block';
+            
+            // Extraire l'ID utilisateur du token JWT
+            try {
+                const tokenStr = String(AppState.token);
+                const tokenParts = tokenStr.split('.');
+                const payload = JSON.parse(atob(tokenParts[1]));
+                AppState.userId = payload.sub;
+            } catch (e) {
+                console.error('Erreur extraction ID utilisateur:', e);
+            }
         } else {
             displayResult('profileResult', data, 'error');
         }
@@ -585,7 +598,7 @@ function displayAuditReport(report) {
     const isV1 = AppState.targetVersion === 'v1';
     const versionLabel = isV1 ? 'V1 - API VULNÉRABLE' : 'V2 - API SÉCURISÉE';
     const versionColor = isV1 ? '#ff0000' : '#00ff41';
-    const versionSymbol = isV1 ? '❌ DANGER' : '✅ SÉCURE';
+    const versionSymbol = isV1 ? '[DANGER]' : '[SECURE]';
     
     // En-tête avec version
     terminal.innerHTML += `<div class="terminal-line" style="color: ${versionColor}; font-weight: bold;">╔════════════════════════════════════════════════════════════════════════════╗</div>`;
@@ -607,7 +620,7 @@ function displayAuditReport(report) {
  * displayV1Audit - Rapport pour V1 (VULNÉRABLE - montrer les exploits)
  */
 function displayV1Audit(report, terminal) {
-    terminal.innerHTML += '<div class="terminal-line" style="color: #ff6b6b; font-weight: bold;">⚠️  MODE VULNÉRABLE - TOUTES LES ATTAQUES SUCCERONT</div>';
+    terminal.innerHTML += '<div class="terminal-line" style="color: #ff6b6b; font-weight: bold;">[WARNING] MODE VULNÉRABLE - TOUTES LES ATTAQUES SUCCERONT</div>';
     terminal.innerHTML += '<div class="terminal-line">─────────────────────────────────────────────────────────────────────────────</div>';
     terminal.innerHTML += '<div class="terminal-line"></div>';
     
@@ -646,7 +659,7 @@ function displayV1Audit(report, terminal) {
     // Résumé des dégâts
     terminal.innerHTML += '<div class="terminal-line" style="color: #ff0000; font-weight: bold;">💥 RÉSUMÉ DES IMPACTS</div>';
     terminal.innerHTML += '<div class="terminal-line">─────────────────────────────────────────────────────────────────────────────</div>';
-    terminal.innerHTML += '<div class="terminal-line" style="color: #ff0000;">CRITICITÉ: 🔴🔴🔴 EXTRÊMEMENT CRITIQUE</div>';
+    terminal.innerHTML += '<div class="terminal-line" style="color: #ff0000;">CRITICITÉ: [CRITICAL x3] EXTRÊMEMENT CRITIQUE</div>';
     terminal.innerHTML += '<div class="terminal-line"></div>';
     terminal.innerHTML += '<div class="terminal-line">V1 DEVRAIT ÊTRE UTILISÉE UNIQUEMENT À DES FINS ÉDUCATIVES</div>';
     terminal.innerHTML += '<div class="terminal-line">pour montrer les vulnérabilités réelles et comment elles fonctionnent.</div>';
@@ -699,7 +712,7 @@ function displayV2Audit(report, terminal) {
     
     // Data masking
     terminal.innerHTML += '<div class="terminal-line" style="color: #58a6ff; font-weight: bold;">🔐 DATA MASKING</div>';
-    terminal.innerHTML += '<div class="terminal-line">État: <strong style="color: #00ff41;">✅ ACTIF</strong></div>';
+    terminal.innerHTML += '<div class="terminal-line">État: <strong style="color: #00ff41;">[ACTIVE]</strong></div>';
     terminal.innerHTML += '<div class="terminal-line">Données masquées en sortie:</div>';
     terminal.innerHTML += '<div class="terminal-line">  ✓ IBAN: Affiche "SN76***" au lieu de "SN76 1234 5678 9012"</div>';
     terminal.innerHTML += '<div class="terminal-line">  ✓ Adresse: Affiche "[MASKED]" au lieu de l\'adresse complète</div>';
@@ -707,9 +720,9 @@ function displayV2Audit(report, terminal) {
     terminal.innerHTML += '<div class="terminal-line"></div>';
     
     // Résumé positif
-    terminal.innerHTML += '<div class="terminal-line" style="color: #00ff41; font-weight: bold;">✅ RÉSUMÉ DE SÉCURITÉ</div>';
+    terminal.innerHTML += '<div class="terminal-line" style="color: #00ff41; font-weight: bold;">[OK] RÉSUMÉ DE SÉCURITÉ</div>';
     terminal.innerHTML += '<div class="terminal-line">─────────────────────────────────────────────────────────────────────────────</div>';
-    terminal.innerHTML += '<div class="terminal-line" style="color: #00ff41;">CRITICITÉ: 🟢 SÛRE - Toutes les protections sont actives</div>';
+    terminal.innerHTML += '<div class="terminal-line" style="color: #00ff41;">CRITICITÉ: [SAFE] SÛRE - Toutes les protections sont actives</div>';
     terminal.innerHTML += '<div class="terminal-line"></div>';
     terminal.innerHTML += '<div class="terminal-line">✓ Authentication: JWT obligatoire</div>';
     terminal.innerHTML += '<div class="terminal-line">✓ Authorization: Ownership verification</div>';
@@ -860,7 +873,7 @@ function displayTestResults(data, container) {
     const isV1 = version === 'v1';
     const headerColor = isV1 ? '#ff6b6b' : '#00ff41';
     const headerBg = isV1 ? '#332020' : '#203220';
-    const headerTitle = isV1 ? '🚨 TESTS V1 - VULNÉRABILITÉS' : '✅ TESTS V2 - PROTECTIONS';
+    const headerTitle = isV1 ? '[ALERT] TESTS V1 - VULNÉRABILITÉS' : '[OK] TESTS V2 - PROTECTIONS';
     
     summary.style.cssText = `margin-bottom: 20px; padding: 15px; background: ${headerBg}; border-left: 3px solid ${headerColor}; border-radius: 4px;`;
     
@@ -1010,5 +1023,142 @@ function quickLogin() {
         const user = JSON.parse(selector.value);
         document.getElementById('loginUsername').value = user.username;
         document.getElementById('loginPassword').value = user.password;
+    }
+}
+// ============================================================================
+// MONITOREO DE TRANSACCIONES EN TIEMPO REAL
+// ============================================================================
+
+let userTransactionMonitorInterval = null;
+
+/**
+ * startUserTransactionMonitoring - Démarre le suivi en temps réel des transactions de l'utilisateur
+ * 
+ * Récupère les transactions de l'utilisateur toutes les 2 secondes
+ */
+function startUserTransactionMonitoring() {
+    if (!AppState.token) {
+        alert('Pas de token! Veuillez vous connecter d\'abord');
+        return;
+    }
+    
+    if (AppState.targetVersion === 'v2' && !AppState.userId) {
+        alert('Veuillez cliquer sur "Obtenir Mon Profil" pour récupérer vos informations');
+        return;
+    }
+    
+    document.getElementById('userStartMonitorBtn').disabled = true;
+    document.getElementById('userStopMonitorBtn').disabled = false;
+    
+    // Chargement immédiat
+    updateUserTransactionTable();
+    
+    // Mise à jour toutes les 2 secondes
+    userTransactionMonitorInterval = setInterval(updateUserTransactionTable, 2000);
+}
+
+/**
+ * stopUserTransactionMonitoring - Arrête le suivi des transactions de l'utilisateur
+ */
+function stopUserTransactionMonitoring() {
+    document.getElementById('userStartMonitorBtn').disabled = false;
+    document.getElementById('userStopMonitorBtn').disabled = true;
+    document.getElementById('userUpdateStatus').textContent = '';
+    
+    if (userTransactionMonitorInterval) {
+        clearInterval(userTransactionMonitorInterval);
+        userTransactionMonitorInterval = null;
+    }
+}
+
+
+/**
+ * updateUserTransactionTable - Récupère et affiche les transactions de l'utilisateur connecté
+ * FONCTIONNE POUR V1 ET V2
+ */
+async function updateUserTransactionTable() {
+    try {
+        // Vérifier que le token/user existe
+        if (!AppState.token && !AppState.userId) {
+            throw new Error('Pas de connexion - Veuillez vous reconnecter');
+        }
+        
+        let response;
+        
+        if (AppState.targetVersion === 'v1') {
+            // V1: Utiliser l'endpoint /v1/transactions/{user_id}
+            response = await fetch(`${AppState.apiBaseUrl}/v1/transactions/${AppState.userId}`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+        } else {
+            // V2: Utiliser l'endpoint /v2/transactions avec JWT
+            const tokenStr = String(AppState.token);
+            response = await fetch(`${AppState.apiBaseUrl}/v2/transactions`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${tokenStr}`
+                }
+            });
+        }
+        
+        console.log('[DEBUG V' + (AppState.targetVersion === 'v1' ? '1' : '2') + '] Status:', response.status);
+        
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({ detail: 'Erreur inconnue' }));
+            const errorMsg = errorData.detail || errorData.message || `Erreur HTTP ${response.status}`;
+            throw new Error(`${response.status}: ${errorMsg}`);
+        }
+        
+        const data = await response.json();
+        let transactions = data.transactions || [];
+        
+        console.log('[DEBUG] Transactions reçues:', transactions.length);
+        
+        // Mise à jour du timestamp et du compteur
+        const now = new Date().toLocaleTimeString('fr-FR');
+        document.getElementById('userUpdateStatus').textContent = 
+            `[Mise à jour ${now}] ${transactions.length} transaction${transactions.length > 1 ? 's' : ''}`;
+        
+        // Construire la table HTML
+        const tbody = document.getElementById('userTransactionBody');
+        
+        if (transactions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #8b949e;">Aucune transaction enregistrée</td></tr>';
+            return;
+        }
+        
+        // Créer les lignes pour chaque transaction (tri par plus récent en premier)
+        let html = '';
+        transactions.reverse().forEach(txn => {
+            const date = new Date(txn.date || txn.timestamp).toLocaleString('fr-FR');
+            const fromUser = txn.from_user || txn.from_id || '?';
+            const toUser = txn.to_user || txn.to_id || '?';
+            const amount = txn.amount ? `${Math.abs(txn.amount).toFixed(2)}` : '0.00';
+            
+            // Determiner la couleur en fonction si c'est un debit (negatif) ou credit (positif)
+            const isDebit = txn.amount < 0;
+            const color = isDebit ? '#ff6b6b' : '#00ff41';
+            const symbol = isDebit ? '- ' : '+ ';
+            
+            html += `<tr>
+                <td style="font-size: 12px; color: #8b949e;">${date}</td>
+                <td style="text-align: center;">Utilisateur ${fromUser}</td>
+                <td style="text-align: center;">Utilisateur ${toUser}</td>
+                <td style="text-align: right; color: ${color}; font-weight: bold;">${symbol}${amount} FCFA</td>
+                <td style="color: #00ff41; font-weight: bold;">[OK] Completee</td>
+            </tr>`;
+        });
+        
+        tbody.innerHTML = html;
+        
+    } catch (error) {
+        console.error('[DEBUG] Erreur:', error);
+        const tbody = document.getElementById('userTransactionBody');
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #ff6b6b;">Erreur: ${error.message}</td></tr>`;
+        document.getElementById('userUpdateStatus').textContent = `[ERREUR] ${error.message}`;
     }
 }

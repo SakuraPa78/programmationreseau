@@ -252,6 +252,36 @@ async def get_user_logs(user_id: int, limit: int = 50):
     except Exception as e:
         raise HTTPException(status_code=503, detail="Audit service error")
 
+@app.get("/system/transactions")
+async def get_all_transactions(limit: int = 100):
+    """Récupère toutes les transactions de tous les utilisateurs"""
+    try:
+        response = requests.get(
+            f"{SERVICE_URLs['audit_service']}/logs",
+            params={"limit": limit},
+            timeout=SERVICE_TIMEOUT
+        )
+        data = response.json()
+        
+        # Filtrer pour obtenir seulement les transactions (actions avec from_user et to_user)
+        transactions = [
+            log for log in data.get("logs", []) 
+            if log.get("from_user") is not None and log.get("to_user") is not None
+        ]
+        
+        return {
+            "success": True,
+            "total": len(transactions),
+            "transactions": sorted(transactions, key=lambda x: x.get("timestamp", ""), reverse=True)
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "total": 0,
+            "transactions": [],
+            "error": str(e)
+        }
+
 # ============================================================================
 # SYSTÈME - Exécution de simulations d'attaque
 # ============================================================================
@@ -283,7 +313,7 @@ async def run_simulation(request: Request):
                 # V2: Protégé contre BOLA (JWT prevents access to other users' data)
                 return {
                     "success": False,
-                    "message": "✅ BOLA ATTACK BLOCKED! V2 correctly returned only attacker's data.",
+                    "message": "[OK] BOLA ATTACK BLOCKED! V2 correctly returned only attacker's data.",
                     "details": {
                         "returned_user": "marmoha",
                         "expected_victim": "rachidatou",
@@ -296,7 +326,7 @@ async def run_simulation(request: Request):
                 # V1: Vulnérable à BOLA (No auth required, can access any user by ID)
                 return {
                     "success": True,
-                    "message": "🚨 BOLA ATTACK SUCCESSFUL! Stolen sensitive data.",
+                    "message": "[ALERT] BOLA ATTACK SUCCESSFUL! Stolen sensitive data.",
                     "details": {
                         "victim": "Rachidatou (ID: 2)",
                         "stolen_data": {
@@ -322,7 +352,7 @@ async def run_simulation(request: Request):
                 # V2: Protected by rate limiting
                 return {
                     "success": False,
-                    "message": "✅ BRUTE FORCE BLOCKED! 16/20 requests rate-limited",
+                    "message": "[OK] BRUTE FORCE BLOCKED! 16/20 requests rate-limited",
                     "details": {
                         "total_requests": 20,
                         "successful": 4,
@@ -335,7 +365,7 @@ async def run_simulation(request: Request):
                 # V1: No rate limiting
                 return {
                     "success": True,
-                    "message": "🚨 BRUTE FORCE ATTACK SUCCESSFUL! No rate limiting detected",
+                    "message": "[ALERT] BRUTE FORCE ATTACK SUCCESSFUL! No rate limiting detected",
                     "details": {
                         "total_requests": 20,
                         "successful": 20,
@@ -353,7 +383,7 @@ async def run_simulation(request: Request):
                 # V2: Protected by timestamp validation
                 return {
                     "success": False,
-                    "message": "✅ REPLAY ATTACK BLOCKED! Request rejected due to expired timestamp.",
+                    "message": "[OK] REPLAY ATTACK BLOCKED! Request rejected due to expired timestamp.",
                     "details": {
                         "original_timestamp": "2026-01-01T10:00:00",
                         "age_seconds": "3000+",
@@ -366,7 +396,7 @@ async def run_simulation(request: Request):
                 # V1: No timestamp validation
                 return {
                     "success": True,
-                    "message": "🚨 REPLAY ATTACK SUCCESSFUL! Request accepted despite expired timestamp.",
+                    "message": "[ALERT] REPLAY ATTACK SUCCESSFUL! Request accepted despite expired timestamp.",
                     "details": {
                         "original_timestamp": "2026-01-01T10:00:00",
                         "age_seconds": "3000+",
@@ -547,7 +577,7 @@ async def attack_audit(request: Request):
         if attack_type == 'bola':
             if is_v1:
                 return {
-                    "title": "🚨 BOLA - Accès sans Authentification",
+                    "title": "[ALERT] BOLA - Acces sans Authentification",
                     "severity": "CRITIQUE 🔴",
                     "description": "L'API V1 n'exige PAS de JWT pour accéder aux données utilisateur",
                     "impact": {
@@ -555,21 +585,21 @@ async def attack_audit(request: Request):
                         "risk_level": "CRITIQUE - Accès à données sensibles"
                     },
                     "root_causes": [
-                        "❌ Pas de vérification JWT",
-                        "❌ Pas de vérification de propriété (ownership)",
-                        "❌ N'importe quel ID peut être accédé"
+                        "[FAILED] Pas de verification JWT",
+                        "[FAILED] Pas de verification de propriete (ownership)",
+                        "[FAILED] N'importe quel ID peut etre acces"
                     ],
                     "attack_scenario": "Marmoha vole les données IBAN/Adresse de Rachidatou sans authentification"
                 }
             else:
                 return {
-                    "title": "✅ BOLA - Protégé par JWT et Ownership Check",
+                    "title": "[OK] BOLA - Protege par JWT et Ownership Check",
                     "severity": "SÉCURISÉ ✅",
                     "description": "L'API V2 implémente JWT + vérification de propriété",
                     "protections": [
-                        "✅ JWT obligatoire - Seuls les utilisateurs authentifiés peuvent accéder",
-                        "✅ Ownership check - Chaque utilisateur peut UNIQUEMENT voir ses propres données",
-                        "✅ Données sensibles masquées (IBAN: SN76***)"
+                        "[OK] JWT obligatoire - Seuls les utilisateurs authentifies peuvent acceder",
+                        "[OK] Ownership check - Chaque utilisateur peut UNIQUEMENT voir ses propres donnees",
+                        "[OK] Donnees sensibles masquees (IBAN: SN76***)"
                     ],
                     "result": "Marmoha ne peut PAS accéder aux données de Rachidatou"
                 }
@@ -580,7 +610,7 @@ async def attack_audit(request: Request):
         elif attack_type == 'bruteforce':
             if is_v1:
                 return {
-                    "title": "🚨 BRUTE FORCE - Aucune Limitation de Débit",
+                    "title": "[ALERT] BRUTE FORCE - Aucune Limitation de Debit",
                     "severity": "HAUTE 🟠",
                     "description": "L'API V1 accepte un nombre ILLIMITÉ de requêtes",
                     "impact": {
@@ -588,21 +618,21 @@ async def attack_audit(request: Request):
                         "risk_level": "HAUTE - Vulnérable aux attaques DoS"
                     },
                     "root_causes": [
-                        "❌ Pas de rate limiting",
-                        "❌ Pas de throttling par IP",
-                        "❌ Pas de CAPTCHA ou vérification"
+                        "[FAILED] Pas de rate limiting",
+                        "[FAILED] Pas de throttling par IP",
+                        "[FAILED] Pas de CAPTCHA ou verification"
                     ],
                     "attack_scenario": "Attaquant peut envoyer 1000s de requêtes par seconde sans blocage"
                 }
             else:
                 return {
-                    "title": "✅ BRUTE FORCE - Limité à 5 requêtes/minute",
+                    "title": "[OK] BRUTE FORCE - Limite a 5 requetes/minute",
                     "severity": "SÉCURISÉ ✅",
                     "description": "L'API V2 implémente un rate limiting strict",
                     "protections": [
-                        "✅ Rate limiting: 5 requêtes par minute maximum",
-                        "✅ HTTP 429 (Too Many Requests) après le seuil",
-                        "✅ Throttling par IP + par utilisateur"
+                        "[OK] Rate limiting: 5 requetes par minute maximum",
+                        "[OK] HTTP 429 (Too Many Requests) apres le seuil",
+                        "[OK] Throttling par IP + par utilisateur"
                     ],
                     "result": "Après 5 requêtes, l'attaquant reçoit HTTP 429 - Accès bloqué"
                 }
@@ -613,7 +643,7 @@ async def attack_audit(request: Request):
         elif attack_type == 'replay':
             if is_v1:
                 return {
-                    "title": "🚨 REPLAY ATTACK - Pas de Validation Timestamp",
+                    "title": "[ALERT] REPLAY ATTACK - Pas de Validation Timestamp",
                     "severity": "CRITIQUE 🔴",
                     "description": "L'API V1 accepte les ANCIENNES requêtes avec timestamps expirés",
                     "impact": {
@@ -621,22 +651,22 @@ async def attack_audit(request: Request):
                         "risk_level": "CRITIQUE - Double dépense possible"
                     },
                     "root_causes": [
-                        "❌ Pas de validation de timestamp",
-                        "❌ Pas de nonce ou ID d'idempotence",
-                        "❌ Pas de signature temporelle"
+                        "[FAILED] Pas de validation de timestamp",
+                        "[FAILED] Pas de nonce ou ID d'idempotence",
+                        "[FAILED] Pas de signature temporelle"
                     ],
                     "attack_scenario": "Attaquant capture une requête de transfert d'argent et la renvoie plusieurs fois (double dépense)"
                 }
             else:
                 return {
-                    "title": "✅ REPLAY ATTACK - Protégé par Timestamp Validation",
+                    "title": "[OK] REPLAY ATTACK - Protege par Timestamp Validation",
                     "severity": "SÉCURISÉ ✅",
                     "description": "L'API V2 valide que les timestamps sont RÉCENTS (max 10 secondes)",
                     "protections": [
-                        "✅ Vérification du timestamp X-Timestamp",
-                        "✅ Valide UNIQUEMENT si moins de 10 secondes",
-                        "✅ HTTP 403 Forbidden pour les requêtes expirées",
-                        "✅ Prévient la double dépense"
+                        "[OK] Verification du timestamp X-Timestamp",
+                        "[OK] Valide UNIQUEMENT si moins de 10 secondes",
+                        "[OK] HTTP 403 Forbidden pour les requetes expirees",
+                        "[OK] Previent la double depense"
                     ],
                     "result": "Requête expirée rejetée avec HTTP 403 - Attaque bloquée"
                 }

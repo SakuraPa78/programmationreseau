@@ -110,7 +110,8 @@ async def get_transactions_insecure_v1(user_id: int):
     VULNÉRABILITÉ: BOLA/IDOR
     - N'importe qui peut voir les transactions d'un autre utilisateur
     """
-    transactions = get_transactions(user_id)
+    # Utiliser le storage réel pour les transactions enregistrées
+    transactions = get_user_transactions(user_id)
     return {
         "user_id": user_id,
         "transactions": transactions
@@ -159,6 +160,22 @@ async def transfer_insecure_v1(body: TransferRequest, request: Request):
         "amount": body.amount
     })
     
+    # Notifier l'Audit Service
+    try:
+        requests.post(
+            f"{SERVICE_URLs['audit_service']}/log",
+            json={
+                "action": "transfer",
+                "from_user": from_user_id,
+                "to_user": body.to_user_id,
+                "amount": body.amount,
+                "timestamp": datetime.utcnow().isoformat()
+            },
+            timeout=2
+        )
+    except:
+        pass  # Audit est optionnel
+    
     return {
         "success": True,
         "from": from_user_id,
@@ -181,7 +198,8 @@ async def get_transactions_secure_v2(current_user: dict = Depends(get_current_us
     - Isolation des utilisateurs (pas de BOLA)
     """
     user_id = current_user["id"]
-    transactions = get_transactions(user_id)
+    # Utiliser le storage réel pour les transactions enregistrées
+    transactions = get_user_transactions(user_id)
     
     return {
         "user_id": user_id,

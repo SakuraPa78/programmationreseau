@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>ESMTbanqueSecure - Tableau de Bord Cyber SOC</title>
-    <link rel="stylesheet" href="style.css?v=20260207v3">
+    <link rel="stylesheet" href="style.css?v=20260207v5">
 </head>
 <body>
     <div class="container">
@@ -53,7 +53,7 @@
             <button class="tab-button" onclick="switchTab('auditTab')">Audit de Sécurité</button>
         </div>
 
-        <!-- Onglet Banque -->
+
         <div id="bankTab" class="tab-content active">
             <!-- Connexion -->
             <div class="card">
@@ -72,9 +72,35 @@
 
             <!-- Profil -->
             <div class="card">
-                <h3>Voir le Profil</h3>
+                <h3>Mon Profil et Historique</h3>
                 <button id="profileBtn" onclick="getProfile()" disabled>Obtenir Mon Profil</button>
                 <div id="profileResult" class="result"></div>
+                
+                <!-- Historique des Transactions en Temps Réel -->
+                <div id="userTransactionMonitor" style="display: none; margin-top: 20px;">
+                    <h4 style="color: #58a6ff; margin-bottom: 10px;">Mes Transactions (Temps Réel)</h4>
+                    <div style="margin-bottom: 10px;">
+                        <button onclick="startUserTransactionMonitoring()" id="userStartMonitorBtn">Démarrer Suivi</button>
+                        <button onclick="stopUserTransactionMonitoring()" id="userStopMonitorBtn" disabled>Arrêter Suivi</button>
+                        <span id="userUpdateStatus" style="color: #8b949e; margin-left: 10px;"></span>
+                    </div>
+                    <div id="userTransactionHistory" class="transaction-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date/Heure</th>
+                                    <th>De l'Utilisateur</th>
+                                    <th>Vers l'Utilisateur</th>
+                                    <th>Montant (FCFA)</th>
+                                    <th>Statut</th>
+                                </tr>
+                            </thead>
+                            <tbody id="userTransactionBody">
+                                <tr><td colspan="5" style="text-align: center; color: #8b949e;">Chargement...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
 
             <!-- Transfert -->
@@ -171,6 +197,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=20260207v3"></script>
+    <script src="script.js?v=20260207v5"></script>
 </body>
 </html>
