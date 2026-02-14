@@ -409,8 +409,7 @@ async function sendMoney() {
             // Succès: Afficher le résultat et rafraîchir le solde
             displayResult('transferResult', data, 'success');
             
-            // Vider les champs
-            document.getElementById('toUserId').value = '';
+            // Vider le champ montant (toUserId reste sélectionné pour faciliter plusieurs transferts)
             document.getElementById('amount').value = '';
             
             // Attendre 500ms puis rafraîchir le profil pour voir le nouveau solde
@@ -448,6 +447,15 @@ async function runBOLAAttack() {
         return;
     }
     
+    // Mapping ID → Nom pour cohérence d'affichage
+    const userNames = {
+        1: 'Ibnou',
+        2: 'Rachidatou',
+        3: 'Marmoha',
+        4: 'Moussa',
+        5: 'Mahamadou'
+    };
+    
     // Récupérer l'ID de la cible sélectionnée
     const targetUserId = parseInt(document.getElementById('bolaTargetId').value);
     
@@ -478,15 +486,17 @@ async function runBOLAAttack() {
         if (data.success) {
             // ATTAQUE RÉUSSIE (V1) - Données volées
             const stolen = data.details?.stolen_data || {};
+            const victimName = userNames[targetUserId] || stolen.username || 'Inconnu';
             resultDiv.className = 'result error';
             resultDiv.innerHTML = `
                 <div style="padding: 15px; background: #ff0000; color: #fff; border-radius: 5px; margin-bottom: 15px;">
                     <div style="font-size: 18px; font-weight: bold; text-align: center;">🚨 ATTAQUE BOLA RÉUSSIE! 🚨</div>
                 </div>
                 <div style="background: #1d2d44; padding: 15px; border-radius: 5px; border-left: 4px solid #ff6b6b;">
-                    <div style="color: #ff6b6b; font-weight: bold; margin-bottom: 15px;">⚠️ Données volées de ${stolen.username || 'utilisateur #' + targetUserId}:</div>
+                    <div style="color: #ff6b6b; font-weight: bold; margin-bottom: 15px;">⚠️ Données volées de ID:${targetUserId} - ${victimName}:</div>
                     <div style="color: #c9d1d9; font-size: 14px; line-height: 1.8;">
-                        <div>👤 <strong>Utilisateur:</strong> ${stolen.username || 'N/A'}</div>
+                        <div>🎯 <strong>ID Cible:</strong> ${targetUserId}</div>
+                        <div>👤 <strong>Utilisateur:</strong> ${stolen.username || victimName}</div>
                         <div>💰 <strong>Solde:</strong> ${stolen.balance || 'N/A'} FCFA</div>
                         <div>📧 <strong>Email:</strong> ${stolen.email || 'N/A'}</div>
                         <div>🏠 <strong>Adresse:</strong> ${stolen.address || 'N/A'}</div>
@@ -500,6 +510,7 @@ async function runBOLAAttack() {
             `;
         } else {
             // ATTAQUE BLOQUÉE (V2) - Sécurité fonctionne
+            const victimName = userNames[targetUserId] || 'Inconnu';
             resultDiv.className = 'result success';
             resultDiv.innerHTML = `
                 <div style="padding: 15px; background: #00ff41; color: #000; border-radius: 5px; margin-bottom: 15px;">
@@ -508,7 +519,9 @@ async function runBOLAAttack() {
                 <div style="background: #1d2d44; padding: 15px; border-radius: 5px; border-left: 4px solid #00ff41;">
                     <div style="color: #00ff41; font-weight: bold; margin-bottom: 10px;">🛡️ Protection active:</div>
                     <div style="color: #c9d1d9; font-size: 14px; line-height: 1.8;">
-                        <div>✓ Le JWT empêche l'accès aux données d'autres utilisateurs</div>
+                        <div>🎯 <strong>Cible visée:</strong> ID:${targetUserId} - ${victimName}</div>
+                        <div>🔒 <strong>Statut:</strong> PROTÉGÉ - Accès refusé</div>
+                        <div style="margin-top: 10px;">✓ Le JWT empêche l'accès aux données d'autres utilisateurs</div>
                         <div>✓ L'attaquant ne peut voir QUE ses propres informations</div>
                         <div>✓ ${data.message || 'Accès refusé'}</div>
                     </div>
@@ -544,28 +557,45 @@ async function runBruteForceAttack() {
         'pwd123', 'hacker123', 'test123', 'user123', 'pass123'
     ];
     
-    // Cibles connues avec leurs vrais mots de passe (pour la démo)
-    const testTargets = [
-        { username: 'ibnou', realPassword: 'pwd123' },
-        { username: 'rachidatou', realPassword: 'pwd123' },
-        { username: 'marmoha', realPassword: 'hacker123' },
-        { username: 'moussa', realPassword: 'pwd123' },
-        { username: 'mahamadou', realPassword: 'pwd123' }
-    ];
+    // Cibles connues avec leurs vrais mots de passe (selon la base de données backend)
+    const testTargets = {
+        'ibnou': { id: 1, username: 'ibnou', realPassword: 'admin123' },
+        'rachidatou': { id: 2, username: 'rachidatou', realPassword: 'user123' },
+        'marmoha': { id: 3, username: 'marmoha', realPassword: 'hacker123' },
+        'moussa': { id: 4, username: 'moussa', realPassword: 'pwd123' },
+        'mahamadou': { id: 5, username: 'mahamadou', realPassword: 'pwd123' }
+    };
     
-    // Choisir une cible aléatoire pour la démo
-    const target = testTargets[Math.floor(Math.random() * testTargets.length)];
+    // Récupérer la cible choisie dans le select
+    const selectedUsername = document.getElementById('bruteforceTargetUsername')?.value || 'marmoha';
+    const target = testTargets[selectedUsername];
+    
+    if (!target) {
+        displayResult('bruteforceResult', {error: 'Cible invalide sélectionnée'}, 'error');
+        return;
+    }
     
     const isV1 = AppState.targetVersion === 'v1';
     const endpoint = isV1 ? '/login' : '/token';
     
     // Afficher le début de l'attaque
     resultDiv.innerHTML = `
-        <div style="color: #ffc107; margin-bottom: 15px;">
-            <strong>🎯 ATTAQUE BRUTE FORCE EN COURS...</strong><br>
-            <span style="font-size: 12px;">Cible: ${target.username} | Version: ${AppState.targetVersion.toUpperCase()}</span>
+        <div style="padding: 15px; background: #1d2d44; border-left: 4px solid #ffc107; border-radius: 5px; margin-bottom: 15px;">
+            <div style="color: #ffc107; font-weight: bold; font-size: 16px; margin-bottom: 10px;">
+                🎯 ATTAQUE BRUTE FORCE EN COURS...
+            </div>
+            <div style="color: #c9d1d9; font-size: 13px; line-height: 1.6;">
+                <strong>🎯 ID Cible:</strong> ${target.id}<br>
+                <strong>👤 Nom Cible:</strong> ${target.username}<br>
+                <strong>🔒 Mot de passe recherché:</strong> ${target.realPassword}<br>
+                <strong>Version:</strong> ${AppState.targetVersion.toUpperCase()} ${isV1 ? '(❌ Vulnérable)' : '(🛡️ Sécurisée)'}<br>
+                <strong>Dictionnaire:</strong> ${commonPasswords.length} mots de passe courants<br>
+                <strong>Délai entre tentatives:</strong> 0.8 secondes<br>
+                <strong>Temps max estimé:</strong> ~${(commonPasswords.length * 0.8).toFixed(0)} secondes
+            </div>
         </div>
-        <div id="bruteforceProgress" style="font-family: monospace; font-size: 11px; max-height: 200px; overflow-y: auto; background: #0d0d0d; padding: 10px; border-radius: 3px;">
+        <div id="bruteforceProgress" style="font-family: monospace; font-size: 12px; max-height: 300px; overflow-y: auto; background: #0d0d0d; padding: 10px; border-radius: 3px; border: 1px solid #30363d;">
+            <div style="color: #58a6ff; margin-bottom: 10px; font-weight: bold;">📋 JOURNAL DES TENTATIVES:</div>
         </div>
     `;
     
@@ -605,37 +635,40 @@ async function runBruteForceAttack() {
             // Vérifier si bloqué par rate limiting
             if (response.status === 429 || (data.detail && data.detail.includes('429'))) {
                 blocked = true;
-                progressDiv.innerHTML += `<div style="color: #ff6b6b;">❌ Tentative ${attempts}: "${password}" → BLOQUÉ (Rate Limit)</div>`;
+                progressDiv.innerHTML += `<div style="color: #ff6b6b; font-weight: bold; padding: 5px; background: rgba(255,107,107,0.1);">🛡️ Tentative ${attempts}/${commonPasswords.length}: "${password}" → ❌ BLOQUÉ PAR RATE LIMITING!</div>`;
                 break;
             }
             
             // Vérifier si le mot de passe est trouvé
             if (response.status === 200 && (data.token || data.access_token)) {
                 passwordFound = true;
-                progressDiv.innerHTML += `<div style="color: #ff0000; font-weight: bold; animation: blink 1s infinite;">🚨 Tentative ${attempts}: "${password}" → MOT DE PASSE TROUVÉ! 🚨</div>`;
+                progressDiv.innerHTML += `<div style="color: #ff0000; font-weight: bold; animation: blink 1s infinite; font-size: 13px; padding: 5px; background: rgba(255,0,0,0.1);">🚨 Tentative ${attempts}/${commonPasswords.length}: "${password}" → ✅ MOT DE PASSE TROUVÉ! 🚨</div>`;
                 
                 // Message de succès alarmant
                 resultDiv.innerHTML += `
-                    <div style="margin-top: 15px; padding: 15px; background: #ff0000; color: #fff; border-radius: 5px; font-weight: bold; text-align: center;">
-                        ⚠️ ATTAQUE RÉUSSIE! ⚠️<br>
-                        <div style="font-size: 18px; margin: 10px 0;">MOT DE PASSE TROUVÉ: "${password}"</div>
-                        <div style="font-size: 12px;">
-                            Compte compromis: ${target.username}<br>
-                            Tentatives nécessaires: ${attempts}/${commonPasswords.length}<br>
-                            Protection V1: ❌ AUCUNE - Attaque réussie!
+                    <div style="margin-top: 15px; padding: 20px; background: #ff0000; color: #fff; border-radius: 5px; font-weight: bold; text-align: center; animation: blink 1.5s infinite;">
+                        🚨 ATTAQUE RÉUSSIE! 🚨<br>
+                        <div style="font-size: 20px; margin: 15px 0; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);">MOT DE PASSE TROUVÉ: "${password}"</div>
+                        <div style="font-size: 13px; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 3px; text-align: left;">
+                            🎯 <strong>ID Cible:</strong> ${target.id}<br>
+                            👤 <strong>Compte compromis:</strong> ${target.username}<br>
+                            🔑 <strong>Mot de passe volé:</strong> ${password}<br>
+                            🔢 <strong>Tentatives nécessaires:</strong> ${attempts}/${commonPasswords.length}<br>
+                            ⏱️ <strong>Temps écoulé:</strong> ${(attempts * 0.8).toFixed(1)}s<br>
+                            ⚠️ <strong>Protection V1:</strong> ❌ AUCUNE - Attaque réussie en ${attempts} tentatives seulement!
                         </div>
                     </div>
                 `;
                 break;
             } else {
-                progressDiv.innerHTML += `<div style="color: #8b949e;">⏳ Tentative ${attempts}: "${password}" → Échec</div>`;
+                progressDiv.innerHTML += `<div style="color: #8b949e;">❌ Tentative ${attempts}/${commonPasswords.length}: "${password}" → Échec (mauvais mot de passe)</div>`;
             }
             
             // Scroll automatique
             progressDiv.scrollTop = progressDiv.scrollHeight;
             
-            // Petit délai pour l'effet visuel
-            await new Promise(resolve => setTimeout(resolve, 100));
+            // Délai pour visualiser chaque tentative (800ms = 0.8 seconde)
+            await new Promise(resolve => setTimeout(resolve, 800));
             
         } catch (error) {
             progressDiv.innerHTML += `<div style="color: #ff6b6b;">⚠️ Tentative ${attempts}: Erreur - ${error.message}</div>`;
@@ -647,17 +680,25 @@ async function runBruteForceAttack() {
     if (!passwordFound) {
         if (blocked) {
             resultDiv.innerHTML += `
-                <div style="margin-top: 15px; padding: 15px; background: #00ff41; color: #000; border-radius: 5px; font-weight: bold; text-align: center;">
-                    ✅ PROTECTION ACTIVE! ✅<br>
-                    <div style="font-size: 14px; margin: 10px 0;">Attaque bloquée après ${attempts} tentatives</div>
-                    <div style="font-size: 12px;">
-                        Protection V2: ✅ Rate Limiting actif (max 5 tentatives)<br>
-                        Compte sécurisé: ${target.username}
+                <div style="margin-top: 15px; padding: 20px; background: #00ff41; color: #000; border-radius: 5px; font-weight: bold; text-align: center;">
+                    ✅ PROTECTION ACTIVE! ✅<br> text-align: left;">
+                        🛡️ <strong>Protection V2:</strong> ✅ RATE LIMITING ACTIF<br>
+                        🎯 <strong>ID Cible:</strong> ${target.id}<br>
+                        👤 <strong>Compte visé:</strong> ${target.username}<br>
+                        🔒 <strong>Statut:</strong> PROTÉGÉ - Mot de passe non découvert<br>
+                        🚫 <strong>Bloqué après:</strong> ${attempts} tentatives<br>
+                        ⏱️ <strong>Temps avant blocage:</strong> ${(attempts * 0.8).toFixed(1)}s
+                        🚫 Bloqué après: <strong>${attempts} tentatives</strong><br>
+                        ⏱️ Temps avant blocage: <strong>${(attempts * 0.8).toFixed(1)}s</strong><br><br>
+                        <div style="color: #000; font-size: 11px; margin-top: 8px;">
+                            ℹ️ L'attaquant ne peut pas continuer - Le système a détecté<br>
+                            des tentatives multiples et a bloqué l'accès (HTTP 429)
+                        </div>
                     </div>
                 </div>
             `;
         } else {
-            progressDiv.innerHTML += `<div style="color: #ffc107; margin-top: 10px;">⚠️ Mot de passe non trouvé dans la liste (${attempts} tentatives)</div>`;
+            progressDiv.innerHTML += `<div style="color: #ffc107; margin-top: 10px; font-weight: bold;">⚠️ Mot de passe non trouvé dans le dictionnaire (${attempts}/${commonPasswords.length} tentatives effectuées)</div>`;
         }
     }
 }
@@ -666,12 +707,24 @@ async function runBruteForceAttack() {
  * updateLastTransactionDisplay - Met à jour l'affichage de la dernière transaction capturée
  */
 function updateLastTransactionDisplay() {
+    // Mapping ID → Nom pour cohérence d'affichage
+    const userNames = {
+        1: 'Ibnou',
+        2: 'Rachidatou',
+        3: 'Marmoha',
+        4: 'Moussa',
+        5: 'Mahamadou'
+    };
+    
     const detailsElement = document.getElementById('lastTransactionDetails');
     if (AppState.lastRequest) {
+        const fromUser = `ID:${AppState.lastRequest.from_user_id} - ${userNames[AppState.lastRequest.from_user_id] || 'Inconnu'}`;
+        const toUser = `ID:${AppState.lastRequest.to_user_id} - ${userNames[AppState.lastRequest.to_user_id] || 'Inconnu'}`;
+        
         detailsElement.innerHTML = `
             <div style="color: #00ff41;">✓ Transaction capturée</div>
             <div style="margin-top: 5px; font-size: 13px;">
-                De: User ${AppState.lastRequest.from_user_id} → Vers: User ${AppState.lastRequest.to_user_id}<br>
+                De: ${fromUser} → Vers: ${toUser}<br>
                 Montant: ${AppState.lastRequest.amount.toFixed(2)} FCFA<br>
                 Timestamp: ${AppState.lastRequest.timestamp}<br>
                 Capturée le: ${AppState.lastRequest.captured_at}

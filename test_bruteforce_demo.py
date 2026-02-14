@@ -2,6 +2,13 @@
 """
 Démonstration de l'attaque Brute Force
 Montre comment un attaquant peut trouver un mot de passe sur V1
+
+Mots de passe réels dans la base:
+- ibnou: pwd123
+- rachidatou: user123
+- marmoha: hacker123
+- moussa: pwd123
+- mahamadou: pwd123
 """
 import requests
 import time

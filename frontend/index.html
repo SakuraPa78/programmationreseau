@@ -123,8 +123,14 @@
             <div class="card">
                 <h3>Envoyer de l'Argent</h3>
                 <div class="form-group">
-                    <label>ID Utilisateur Destinataire</label>
-                    <input type="number" id="toUserId" placeholder="ID du destinataire">
+                    <label>🎯 Destinataire du transfert</label>
+                    <select id="toUserId">
+                        <option value="1">ID:1 - Ibnou</option>
+                        <option value="2" selected>ID:2 - Rachidatou</option>
+                        <option value="3">ID:3 - Marmoha</option>
+                        <option value="4">ID:4 - Moussa</option>
+                        <option value="5">ID:5 - Mahamadou</option>
+                    </select>
                 </div>
                 <div class="form-group">
                     <label>Montant (FCFA)</label>
@@ -153,13 +159,13 @@
                             <strong>Recommandation:</strong> Se connecter en tant qu'attaquant
                         </p>
                         <div class="form-group">
-                            <label>Cible de l'attaque (ID utilisateur victime)</label>
+                            <label>🎯 Cible de l'attaque BOLA</label>
                             <select id="bolaTargetId">
-                                <option value="1">Ibnou (ID: 1)</option>
-                                <option value="2" selected>Rachidatou (ID: 2) - Recommandé</option>
-                                <option value="3">Marmoha (ID: 3)</option>
-                                <option value="4">Moussa (ID: 4)</option>
-                                <option value="5">Mahamadou (ID: 5)</option>
+                                <option value="1">ID:1 - Ibnou</option>
+                                <option value="2" selected>ID:2 - Rachidatou</option>
+                                <option value="3">ID:3 - Marmoha</option>
+                                <option value="4">ID:4 - Moussa</option>
+                                <option value="5">ID:5 - Mahamadou</option>
                             </select>
                         </div>
                         <button class="danger" onclick="runBOLAAttack()">Exécuter l'Attaque BOLA</button>
@@ -168,27 +174,24 @@
 
                     <!-- Attaque Force Brute -->
                     <div class="attack-card">
-                        <h4>Attaque Force Brute / DoS</h4>
+                        <h4>🔓 Attaque Force Brute (Password Cracking)</h4>
                         <p>
-                            <strong>Objectif:</strong> Tester la limitation de débit<br>
-                            <strong>Méthode:</strong> Envoyer plusieurs requêtes rapidement<br>
-                            <strong>Attendu:</strong> V1 accepte tout, V2 limite le débit
+                            <strong>Objectif:</strong> Deviner le mot de passe en testant une liste de mots courants<br>
+                            <strong>Méthode:</strong> Tester 15 mots de passe les plus utilisés un par un<br>
+                            <strong>V1:</strong> ❌ AUCUNE protection - L'attaquant trouve le mot de passe!<br>
+                            <strong>V2:</strong> ✅ Rate Limiting - Bloque après 5 tentatives
                         </p>
                         <div class="form-group">
-                            <label>Cible (ID utilisateur destinataire transfers)</label>
-                            <select id="bruteforceTargetId">
-                                <option value="1" selected>Ibnou (ID: 1)</option>
-                                <option value="2">Rachidatou (ID: 2)</option>
-                                <option value="3">Marmoha (ID: 3)</option>
-                                <option value="4">Moussa (ID: 4)</option>
-                                <option value="5">Mahamadou (ID: 5)</option>
+                            <label>🎯 Choisir la cible de l'attaque</label>
+                            <select id="bruteforceTargetUsername">
+                                <option value="ibnou">ID:1 - Ibnou</option>
+                                <option value="rachidatou">ID:2 - Rachidatou</option>
+                                <option value="marmoha" selected>ID:3 - Marmoha</option>
+                                <option value="moussa">ID:4 - Moussa</option>
+                                <option value="mahamadou">ID:5 - Mahamadou</option>
                             </select>
                         </div>
-                        <div class="form-group">
-                            <label>Nombre de requêtes</label>
-                            <input type="number" id="bruteforceRequests" value="20" min="5" max="50">
-                        </div>
-                        <button class="danger" onclick="runBruteForceAttack()">Exécuter Force Brute</button>
+                        <button class="danger" onclick="runBruteForceAttack()">🚀 Lancer l'Attaque Brute Force</button>
                         <div id="bruteforceResult" class="result"></div>
                     </div>
 
@@ -213,29 +216,17 @@
 
         <!-- Onglet Audit -->
         <div id="auditTab" class="tab-content">
-            <!-- Zone A: Audit Statique (SAST) avec Bandit -->
+            <!-- Zone A: Audit Dynamique (DAST avec Pytest) -->
             <div class="card">
-                <h3>Audit Statique de Code (SAST - Bandit)</h3>
+                <h3>🔍 Audit de Sécurité Dynamique (DAST - Tests Automatisés)</h3>
                 <p style="color: #8b949e; margin-bottom: 15px;">
-                    Exécuter le scanner d'analyse statique Bandit sur le code backend.
+                    Exécuter les tests de sécurité dynamiques pour valider V1 (vulnérable) et V2 (sécurisé).<br>
+                    <strong>Tests incluent:</strong> Attaques BOLA, Brute Force, Replay, Rate Limiting, JWT, etc.
                 </p>
-                <button onclick="runAudit()">Lancer le Scan de Sécurité</button>
-                
-                <div class="terminal" id="auditTerminal">
-                    <div class="terminal-line">Prêt à scanner. Cliquez sur "Lancer le Scan de Sécurité" pour commencer.</div>
-                </div>
-            </div>
-
-            <!-- Zone B: Pipeline Automatisé (DAST avec Pytest) -->
-            <div class="card">
-                <h3>Pipeline d'Audit Automatisé (DAST - Pytest)</h3>
-                <p style="color: #8b949e; margin-bottom: 15px;">
-                    Exécuter les tests de sécurité automatisés pour valider V1 (vulnérable) et V2 (sécurisé).
-                </p>
-                <button onclick="runTests()">Lancer le Pipeline de Tests</button>
+                <button onclick="runTests()">🚀 Lancer l'Audit Dynamique</button>
                 
                 <div id="pipelineStatus" class="pipeline-status">
-                    <div class="terminal-line">En attente du lancement du pipeline...</div>
+                    <div class="terminal-line">En attente du lancement de l'audit...</div>
                 </div>
             </div>
         </div>
