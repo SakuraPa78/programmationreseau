@@ -21,6 +21,22 @@
         <div class="sidebar">
             <h3>Panneau de Contrôle</h3>
             
+            <!-- Statut OAuth2 (OPTIONNEL) -->
+            <div class="control-group" style="background: #1d2d44; padding: 12px; border-radius: 5px; margin-bottom: 15px; border-left: 3px solid #58a6ff;">
+                <h4 style="margin: 0 0 10px 0; color: #58a6ff; font-size: 13px;">🔐 Statut OAuth2</h4>
+                <div id="oauth2Status" style="color: #8b949e; font-size: 12px;">
+                    <div id="connectionStatus" style="margin-bottom: 5px;">
+                        <strong>État:</strong> <span id="statusText" style="color: #da3633;">●  Déconnecté</span>
+                    </div>
+                    <div id="userInfo" style="margin-bottom: 5px;">
+                        <strong>Utilisateur:</strong> <span id="connectedUsername">Aucun</span>
+                    </div>
+                    <div id="tokenInfo" style="margin-bottom: 10px;">
+                        <strong>Token:</strong> <span id="tokenStatus" style="font-size: 11px;">Aucun</span>
+                    </div>
+                </div>
+            </div>
+            
             <div class="control-group">
                 <label>Version API Cible: <span id="versionBadge" class="status-badge vulnerable">V1 - VULNÉRABLE</span></label>
                 <div class="radio-group">
@@ -132,10 +148,20 @@
                     <div class="attack-card">
                         <h4>Attaque BOLA / IDOR</h4>
                         <p>
-                            <strong>Cible:</strong> Voler les données sensibles de Rachidatou (ID: 2)<br>
+                            <strong>Objectif:</strong> Voler les données d'un autre utilisateur<br>
                             <strong>Méthode:</strong> Manipuler le paramètre user_id<br>
-                            <strong>Recommandation:</strong> Se connecter en tant que Marmoha (Attaquant)
+                            <strong>Recommandation:</strong> Se connecter en tant qu'attaquant
                         </p>
+                        <div class="form-group">
+                            <label>Cible de l'attaque (ID utilisateur victime)</label>
+                            <select id="bolaTargetId">
+                                <option value="1">Ibnou (ID: 1)</option>
+                                <option value="2" selected>Rachidatou (ID: 2) - Recommandé</option>
+                                <option value="3">Marmoha (ID: 3)</option>
+                                <option value="4">Moussa (ID: 4)</option>
+                                <option value="5">Mahamadou (ID: 5)</option>
+                            </select>
+                        </div>
                         <button class="danger" onclick="runBOLAAttack()">Exécuter l'Attaque BOLA</button>
                         <div id="bolaResult" class="result"></div>
                     </div>
@@ -144,10 +170,24 @@
                     <div class="attack-card">
                         <h4>Attaque Force Brute / DoS</h4>
                         <p>
-                            <strong>Cible:</strong> Submerger l'endpoint de transfert<br>
-                            <strong>Méthode:</strong> Envoyer 20 requêtes en &lt;2 secondes<br>
+                            <strong>Objectif:</strong> Tester la limitation de débit<br>
+                            <strong>Méthode:</strong> Envoyer plusieurs requêtes rapidement<br>
                             <strong>Attendu:</strong> V1 accepte tout, V2 limite le débit
                         </p>
+                        <div class="form-group">
+                            <label>Cible (ID utilisateur destinataire transfers)</label>
+                            <select id="bruteforceTargetId">
+                                <option value="1" selected>Ibnou (ID: 1)</option>
+                                <option value="2">Rachidatou (ID: 2)</option>
+                                <option value="3">Marmoha (ID: 3)</option>
+                                <option value="4">Moussa (ID: 4)</option>
+                                <option value="5">Mahamadou (ID: 5)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Nombre de requêtes</label>
+                            <input type="number" id="bruteforceRequests" value="20" min="5" max="50">
+                        </div>
                         <button class="danger" onclick="runBruteForceAttack()">Exécuter Force Brute</button>
                         <div id="bruteforceResult" class="result"></div>
                     </div>
@@ -156,11 +196,15 @@
                     <div class="attack-card">
                         <h4>Attaque par Rejeu (Replay)</h4>
                         <p>
-                            <strong>Cible:</strong> Renvoyer une requête de transfert expirée<br>
-                            <strong>Méthode:</strong> Attendre 11s, rejouer avec ancien timestamp<br>
-                            <strong>Prérequis:</strong> Envoyer de l'argent d'abord pour capturer la requête
+                            <strong>Principe:</strong> Capturer une transaction réelle et la rejouer<br>
+                            <strong>Méthode:</strong> Renvoyer la MÊME requête plusieurs fois<br>
+                            <strong>Prérequis:</strong> Effectuer un transfert d'abord (onglet "Opérations Bancaires")
                         </p>
-                        <button class="warning" onclick="runReplayAttack()">Exécuter Attaque Replay</button>
+                        <div id="lastTransactionInfo" style="background: #1d2d44; padding: 10px; border-radius: 5px; margin: 10px 0; color: #8b949e;">
+                            <strong>Dernière transaction capturée :</strong><br>
+                            <span id="lastTransactionDetails">Aucune transaction capturée. Effectuez un transfert d'abord.</span>
+                        </div>
+                        <button class="warning" onclick="runReplayAttack()" id="replayBtn" disabled>Exécuter Attaque Replay</button>
                         <div id="replayResult" class="result"></div>
                     </div>
                 </div>
@@ -197,6 +241,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=20260207v5"></script>
+    <script src="script.js?v=20260213v6"></script>
 </body>
 </html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test de Connexion Backend</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #0d1117;
+            color: #c9d1d9;
+        }
+        .test-box {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .success { color: #00ff41; }
+        .error { color: #ff0000; }
+        .info { color: #58a6ff; }
+        button {
+            background: #238636;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #2ea043;
+        }
+        pre {
+            background: #0d1117;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 Test de Connexion Backend</h1>
+    
+    <div class="test-box">
+        <h2>Configuration Actuelle</h2>
+        <div id="config"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>Tests de Connectivité</h2>
+        <button onclick="testHealth()">Test 1: Health Check</button>
+        <button onclick="testLogin()">Test 2: Login</button>
+        <button onclick="testToken()">Test 3: OAuth2 Token</button>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+        
+        // Afficher la configuration
+        document.getElementById('config').innerHTML = `
+            <p><strong>API URL:</strong> <span class="info">${API_URL}</span></p>
+            <p><strong>Frontend URL:</strong> <span class="info">${window.location.origin}</span></p>
+            <p><strong>Timestamp:</strong> ${new Date().toLocaleString()}</p>
+        `;
+
+        function displayResult(title, data, success) {
+            const color = success ? 'success' : 'error';
+            const icon = success ? '✅' : '❌';
+            const results = document.getElementById('results');
+            results.innerHTML += `
+                <h3 class="${color}">${icon} ${title}</h3>
+                <pre>${JSON.stringify(data, null, 2)}</pre>
+            `;
+        }
+
+        async function testHealth() {
+            document.getElementById('results').innerHTML = '<p>Testing...</p>';
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+                displayResult('Health Check', data, response.ok);
+            } catch (error) {
+                displayResult('Health Check', {error: error.message}, false);
+            }
+        }
+
+        async function testLogin() {
+            document.getElementById('results').innerHTML = '<p>Testing...</p>';
+            try {
+                const response = await fetch(`${API_URL}/login`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        username: 'marmoha',
+                        password: 'hacker123'
+                    })
+                });
+                const data = await response.json();
+                displayResult('Login Test', data, response.ok);
+            } catch (error) {
+                displayResult('Login Test', {error: error.message}, false);
+            }
+        }
+
+        async function testToken() {
+            document.getElementById('results').innerHTML = '<p>Testing...</p>';
+            try {
+                const formData = new URLSearchParams();
+                formData.append('username', 'marmoha');
+                formData.append('password', 'hacker123');
+                
+                const response = await fetch(`${API_URL}/token`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: formData
+                });
+                const data = await response.json();
+                displayResult('OAuth2 Token Test', data, response.ok);
+            } catch (error) {
+                displayResult('OAuth2 Token Test', {error: error.message}, false);
+            }
+        }
+
+        // Auto-run health check on page load
+        window.onload = () => testHealth();
+    </script>
+</body>
+</html>

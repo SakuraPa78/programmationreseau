@@ -16,7 +16,7 @@ const AppState = {
     username: null,           // Nom d'utilisateur connecté
     lastRequest: null,        // Dernière requête (pour l'attaque replay)
     targetVersion: 'v1',      // Version API ciblée (v1 ou v2)
-    apiBaseUrl: 'http://localhost:8000'  // URL de base de l'API backend
+    apiBaseUrl: 'http://127.0.0.1:8000'  // URL de base de l'API backend
 };
 
 // ============================================================================
@@ -96,16 +96,77 @@ function clearResults() {
  * displayResult - Affiche un résultat formaté dans un élément HTML
  * 
  * @param {string} elementId - ID de l'élément où afficher le résultat
- * @param {object} data - Données à afficher (sera converti en JSON)
+ * @param {object} data - Données à afficher
  * @param {string} type - Type de résultat: 'success', 'error', ou 'warning'
  * 
- * Explication: Fonction utilitaire pour afficher les réponses de l'API
- * de manière formatée et colorée selon le type de résultat.
+ * Explication: Affichage personnalisé sans JSON brut
  */
 function displayResult(elementId, data, type = 'success') {
     const resultDiv = document.getElementById(elementId);
     resultDiv.className = `result ${type}`;
-    resultDiv.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+    
+    // Affichage personnalisé selon le contenu, JAMAIS de JSON brut
+    let message = '';
+    
+    if (data.error) {
+        message = `<div style="color: #ff6b6b; padding: 10px; background: #332020; border-radius: 5px;">
+            ❌ <strong>Erreur:</strong> ${data.error}
+        </div>`;
+    } else if (data.message) {
+        const iconMap = {
+            'success': '✅',
+            'error': '❌',
+            'warning': '⚠️'
+        };
+        const colorMap = {
+            'success': '#00ff41',
+            'error': '#ff6b6b',
+            'warning': '#ffc107'
+        };
+        message = `<div style="color: ${colorMap[type]}; padding: 10px; border-left: 3px solid ${colorMap[type]}; background: rgba(0,0,0,0.3); border-radius: 5px;">
+            ${iconMap[type]} ${data.message}
+        </div>`;
+    } else {
+        // Autre format - afficher les clés importantes seulement
+        const keys = Object.keys(data).filter(k => !k.includes('audit') && !k.includes('debug'));
+        if (keys.length > 0) {
+            message = `<div style="padding: 10px; background: #0d1117; border-radius: 5px;">`;
+            keys.forEach(key => {
+                message += `<div style="margin: 5px 0;"><strong style="color: #58a6ff;">${key}:</strong> ${data[key]}</div>`;
+            });
+            message += `</div>`;
+        }
+    }
+    
+    resultDiv.innerHTML = message;
+}
+
+/**
+ * updateOAuth2Status - Met à jour le panneau OAuth2 (OPTIONNEL)
+ * 
+ * Affiche l'état de connexion, l'utilisateur, et le token
+ */
+function updateOAuth2Status() {
+    try {
+        const statusText = document.getElementById('statusText');
+        const connectedUsername = document.getElementById('connectedUsername');
+        const tokenStatus = document.getElementById('tokenStatus');
+        
+        if (AppState.token && AppState.username) {
+            // Connecté
+            statusText.innerHTML = '<span style="color: #00ff41;">✅  Connecté</span>';
+            connectedUsername.textContent = AppState.username;
+            const shortToken = AppState.token.substring(0, 15) + '...';
+            tokenStatus.innerHTML = `<code style="color: #58a6ff;">${shortToken}</code>`;
+        } else {
+            // Déconnecté
+            statusText.innerHTML = '<span style="color: #da3633;">●  Déconnecté</span>';
+            connectedUsername.textContent = 'Aucun';
+            tokenStatus.textContent = 'Aucun';
+        }
+    } catch (e) {
+        // Silencieusement échouer si les éléments n'existent pas
+    }
 }
 
 // ============================================================================
@@ -154,6 +215,9 @@ async function login() {
             AppState.username = username;
             
             displayResult('loginResult', data, 'success');
+            
+            // Mettre à jour le panneau OAuth2
+            updateOAuth2Status();
             
             // Activer les autres fonctionnalités après connexion
             document.getElementById('profileBtn').disabled = false;
@@ -320,9 +384,18 @@ async function sendMoney() {
         // IMPORTANT: Sauvegarder la requête pour l'attaque replay
         // Cela permet de tester si V2 rejette bien les requêtes expirées
         AppState.lastRequest = {
-            payload,
-            headers: {'X-Timestamp': timestamp}
+            from_user_id: AppState.userId,
+            to_user_id: parseInt(toUserId),
+            amount: parseFloat(amount),
+            timestamp: timestamp,
+            captured_at: new Date().toLocaleString('fr-FR')
         };
+        
+        // Mettre à jour l'affichage de la dernière transaction
+        updateLastTransactionDisplay();
+        
+        // Activer le bouton replay
+        document.getElementById('replayBtn').disabled = false;
         
         const response = await fetch(`${AppState.apiBaseUrl}/${AppState.targetVersion}/transfer`, {
             method: 'POST',
@@ -359,187 +432,355 @@ async function sendMoney() {
 // ============================================================================
 
 /**
-/**
- * showAttackAudit - Affiche l'audit de sécurité spécifique à un type d'attaque
- * 
- * @param {string} attackType - Type d'attaque: 'bola', 'bruteforce', ou 'replay'
- * 
- * Explication: Récupère et affiche les informations d'audit pertinentes
- * UNIQUEMENT pour le type d'attaque exécuté (pas d'info sur les autres attaques)
- */
-async function showAttackAudit(attackType) {
-    try {
-        const response = await fetch(`${AppState.apiBaseUrl}/system/attack_audit`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                attack_type: attackType,
-                version: AppState.targetVersion
-            })
-        });
-        
-        const audit = await response.json();
-        
-        // Sélectionner l'élément résultat selon le type d'attaque
-        const resultElementMap = {
-            'bola': 'bolaResult',
-            'bruteforce': 'bruteforceResult',
-            'replay': 'replayResult'
-        };
-        const resultElement = document.getElementById(resultElementMap[attackType]);
-        
-        if (!resultElement) return;
-        
-        // Créer un div pour l'audit
-        const auditDiv = document.createElement('div');
-        auditDiv.style.cssText = 'margin-top: 20px; padding: 15px; background: #1d2d44; border-left: 4px solid #00ff41; border-radius: 5px;';
-        auditDiv.innerHTML = `
-            <div style="color: #00ff41; font-weight: bold; font-size: 16px; margin-bottom: 10px;">📋 AUDIT DE SÉCURITÉ</div>
-            <div style="color: #c9d1d9; font-size: 14px;">
-                ${Object.entries(audit).map(([key, value]) => {
-                    if (typeof value === 'object') {
-                        return `<div style="margin: 10px 0;"><strong style="color: #79c0ff;">${key.toUpperCase()}:</strong><br>${JSON.stringify(value, null, 2)}</div>`;
-                    } else {
-                        return `<div style="margin: 8px 0;"><strong style="color: #79c0ff;">${key.toUpperCase()}:</strong> ${value}</div>`;
-                    }
-                }).join('')}
-            </div>
-        `;
-        
-        resultElement.appendChild(auditDiv);
-        
-    } catch (error) {
-        console.error('Erreur audit:', error);
-    }
-}
-
-/**
- * runBOLAAttack - Exécute une attaque BOLA/IDOR
+ * runBOLAAttack - Exécute une attaque BOLA/IDOR avec cible configurable
  * 
  * Explication: BOLA (Broken Object Level Authorization) / IDOR (Insecure Direct Object Reference)
  * C'est une vulnérabilité où on peut accéder aux données d'autres utilisateurs
  * en manipulant simplement l'ID dans la requête.
  * 
- * Scénario: Marmoha (attaquant) essaie de voler les données de Rachidatou (victime)
+ * Scénario: L'attaquant connecté essaie de voler les données de la victime
  * - V1: SUCCÈS - On obtient IBAN, adresse, etc.
  * - V2: ÉCHEC - Le JWT empêche l'accès aux données d'autrui
  */
 async function runBOLAAttack() {
     if (!AppState.token) {
-        displayResult('bolaResult', {error: 'Veuillez vous connecter d\'abord (Marmoha recommandé)'}, 'error');
+        displayResult('bolaResult', {error: 'Veuillez vous connecter d\'abord'}, 'error');
+        return;
+    }
+    
+    // Récupérer l'ID de la cible sélectionnée
+    const targetUserId = parseInt(document.getElementById('bolaTargetId').value);
+    
+    if (!targetUserId || isNaN(targetUserId)) {
+        displayResult('bolaResult', {error: 'Veuillez sélectionner une cible valide'}, 'error');
         return;
     }
     
     try {
-        // Appel à l'API système qui exécute le script d'attaque Python
+        // Appel à l'API système qui exécute l'attaque réelle
         const response = await fetch(`${AppState.apiBaseUrl}/system/simulation`, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
                 script_name: 'bola',
                 target_url: `${AppState.apiBaseUrl}/${AppState.targetVersion}`,
-                token: String(AppState.token)  // Convertir en string pour l'API
+                token: String(AppState.token),
+                attacker_user_id: AppState.userId,  // ID de l'attaquant (connecté)
+                target_user_id: targetUserId        // ID de la victime (sélectionnée)
             })
         });
         
         const data = await response.json();
-        // Si l'attaque réussit (success=true), c'est une vulnérabilité (afficher en rouge)
-        // Si elle échoue (success=false), la sécurité fonctionne (afficher en vert)
-        displayResult('bolaResult', data, data.success ? 'error' : 'success');
-        await showAttackAudit('bola');
+        
+        // Affichage personnalisé des résultats BOLA
+        const resultDiv = document.getElementById('bolaResult');
+        
+        if (data.success) {
+            // ATTAQUE RÉUSSIE (V1) - Données volées
+            const stolen = data.details?.stolen_data || {};
+            resultDiv.className = 'result error';
+            resultDiv.innerHTML = `
+                <div style="padding: 15px; background: #ff0000; color: #fff; border-radius: 5px; margin-bottom: 15px;">
+                    <div style="font-size: 18px; font-weight: bold; text-align: center;">🚨 ATTAQUE BOLA RÉUSSIE! 🚨</div>
+                </div>
+                <div style="background: #1d2d44; padding: 15px; border-radius: 5px; border-left: 4px solid #ff6b6b;">
+                    <div style="color: #ff6b6b; font-weight: bold; margin-bottom: 15px;">⚠️ Données volées de ${stolen.username || 'utilisateur #' + targetUserId}:</div>
+                    <div style="color: #c9d1d9; font-size: 14px; line-height: 1.8;">
+                        <div>👤 <strong>Utilisateur:</strong> ${stolen.username || 'N/A'}</div>
+                        <div>💰 <strong>Solde:</strong> ${stolen.balance || 'N/A'} FCFA</div>
+                        <div>📧 <strong>Email:</strong> ${stolen.email || 'N/A'}</div>
+                        <div>🏠 <strong>Adresse:</strong> ${stolen.address || 'N/A'}</div>
+                        <div>🏦 <strong>IBAN:</strong> ${stolen.iban || 'N/A'}</div>
+                        <div>👑 <strong>Rôle:</strong> ${stolen.role || 'N/A'}</div>
+                    </div>
+                    <div style="margin-top: 15px; padding: 10px; background: #0d0d0d; border-radius: 3px; color: #ffc107;">
+                        ⚠️ <strong>Impact:</strong> L'attaquant peut accéder aux informations sensibles de N'IMPORTE QUEL utilisateur en changeant simplement l'ID dans l'URL!
+                    </div>
+                </div>
+            `;
+        } else {
+            // ATTAQUE BLOQUÉE (V2) - Sécurité fonctionne
+            resultDiv.className = 'result success';
+            resultDiv.innerHTML = `
+                <div style="padding: 15px; background: #00ff41; color: #000; border-radius: 5px; margin-bottom: 15px;">
+                    <div style="font-size: 18px; font-weight: bold; text-align: center;">✅ ATTAQUE BOLA BLOQUÉE!</div>
+                </div>
+                <div style="background: #1d2d44; padding: 15px; border-radius: 5px; border-left: 4px solid #00ff41;">
+                    <div style="color: #00ff41; font-weight: bold; margin-bottom: 10px;">🛡️ Protection active:</div>
+                    <div style="color: #c9d1d9; font-size: 14px; line-height: 1.8;">
+                        <div>✓ Le JWT empêche l'accès aux données d'autres utilisateurs</div>
+                        <div>✓ L'attaquant ne peut voir QUE ses propres informations</div>
+                        <div>✓ ${data.message || 'Accès refusé'}</div>
+                    </div>
+                    <div style="margin-top: 15px; padding: 10px; background: #0d0d0d; border-radius: 3px; color: #58a6ff;">
+                        ℹ️ <strong>Explication:</strong> La V2 vérifie l'identité via le token JWT, pas l'ID dans l'URL.
+                    </div>
+                </div>
+            `;
+        }
         
     } catch (error) {
-        displayResult('bolaResult', {error: error.message}, 'error');
+        const resultDiv = document.getElementById('bolaResult');
+        resultDiv.className = 'result error';
+        resultDiv.innerHTML = `<div style="color: #ff6b6b;">❌ Erreur: ${error.message}</div>`;
     }
 }
 
 /**
- * runBruteForceAttack - Exécute une attaque par force brute / DoS
+ * runBruteForceAttack - Exécute une attaque par force brute RÉELLE
  * 
- * Explication: Test de la limitation de débit (rate limiting)
- * L'attaque envoie 20 requêtes en moins de 2 secondes pour tenter
- * de submerger le serveur.
+ * Explication: Tente de deviner le mot de passe en testant une liste de mots de passe courants
  * 
- * - V1: Accepte TOUTES les requêtes (vulnérable au DoS)
- * - V2: Bloque après 5 requêtes avec erreur 429 (Too Many Requests)
+ * - V1: Accepte TOUTES les tentatives, l'attaquant peut trouver le mot de passe!
+ * - V2: Bloque après 5 tentatives avec erreur 429 (Too Many Requests)
  */
 async function runBruteForceAttack() {
+    const resultDiv = document.getElementById('bruteforceResult');
+    
+    // Liste de mots de passe courants à tester (incluant les vrais mots de passe de nos utilisateurs)
+    const commonPasswords = [
+        '123456', 'password', 'admin', '12345678', 'qwerty',
+        '123', 'abc123', 'password123', 'admin123', '1234',
+        'pwd123', 'hacker123', 'test123', 'user123', 'pass123'
+    ];
+    
+    // Cibles connues avec leurs vrais mots de passe (pour la démo)
+    const testTargets = [
+        { username: 'ibnou', realPassword: 'pwd123' },
+        { username: 'rachidatou', realPassword: 'pwd123' },
+        { username: 'marmoha', realPassword: 'hacker123' },
+        { username: 'moussa', realPassword: 'pwd123' },
+        { username: 'mahamadou', realPassword: 'pwd123' }
+    ];
+    
+    // Choisir une cible aléatoire pour la démo
+    const target = testTargets[Math.floor(Math.random() * testTargets.length)];
+    
+    const isV1 = AppState.targetVersion === 'v1';
+    const endpoint = isV1 ? '/login' : '/token';
+    
+    // Afficher le début de l'attaque
+    resultDiv.innerHTML = `
+        <div style="color: #ffc107; margin-bottom: 15px;">
+            <strong>🎯 ATTAQUE BRUTE FORCE EN COURS...</strong><br>
+            <span style="font-size: 12px;">Cible: ${target.username} | Version: ${AppState.targetVersion.toUpperCase()}</span>
+        </div>
+        <div id="bruteforceProgress" style="font-family: monospace; font-size: 11px; max-height: 200px; overflow-y: auto; background: #0d0d0d; padding: 10px; border-radius: 3px;">
+        </div>
+    `;
+    
+    const progressDiv = document.getElementById('bruteforceProgress');
+    let attempts = 0;
+    let blocked = false;
+    let passwordFound = false;
+    
+    // Tester chaque mot de passe
+    for (const password of commonPasswords) {
+        attempts++;
+        
+        try {
+            let response;
+            
+            if (isV1) {
+                // V1 - endpoint JSON
+                response = await fetch(`${AppState.apiBaseUrl}${endpoint}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        username: target.username,
+                        password: password
+                    })
+                });
+            } else {
+                // V2 - endpoint OAuth2 form-urlencoded
+                response = await fetch(`${AppState.apiBaseUrl}${endpoint}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: `username=${target.username}&password=${password}`
+                });
+            }
+            
+            const data = await response.json();
+            
+            // Vérifier si bloqué par rate limiting
+            if (response.status === 429 || (data.detail && data.detail.includes('429'))) {
+                blocked = true;
+                progressDiv.innerHTML += `<div style="color: #ff6b6b;">❌ Tentative ${attempts}: "${password}" → BLOQUÉ (Rate Limit)</div>`;
+                break;
+            }
+            
+            // Vérifier si le mot de passe est trouvé
+            if (response.status === 200 && (data.token || data.access_token)) {
+                passwordFound = true;
+                progressDiv.innerHTML += `<div style="color: #ff0000; font-weight: bold; animation: blink 1s infinite;">🚨 Tentative ${attempts}: "${password}" → MOT DE PASSE TROUVÉ! 🚨</div>`;
+                
+                // Message de succès alarmant
+                resultDiv.innerHTML += `
+                    <div style="margin-top: 15px; padding: 15px; background: #ff0000; color: #fff; border-radius: 5px; font-weight: bold; text-align: center;">
+                        ⚠️ ATTAQUE RÉUSSIE! ⚠️<br>
+                        <div style="font-size: 18px; margin: 10px 0;">MOT DE PASSE TROUVÉ: "${password}"</div>
+                        <div style="font-size: 12px;">
+                            Compte compromis: ${target.username}<br>
+                            Tentatives nécessaires: ${attempts}/${commonPasswords.length}<br>
+                            Protection V1: ❌ AUCUNE - Attaque réussie!
+                        </div>
+                    </div>
+                `;
+                break;
+            } else {
+                progressDiv.innerHTML += `<div style="color: #8b949e;">⏳ Tentative ${attempts}: "${password}" → Échec</div>`;
+            }
+            
+            // Scroll automatique
+            progressDiv.scrollTop = progressDiv.scrollHeight;
+            
+            // Petit délai pour l'effet visuel
+            await new Promise(resolve => setTimeout(resolve, 100));
+            
+        } catch (error) {
+            progressDiv.innerHTML += `<div style="color: #ff6b6b;">⚠️ Tentative ${attempts}: Erreur - ${error.message}</div>`;
+            break;
+        }
+    }
+    
+    // Message final si le mot de passe n'a pas été trouvé
+    if (!passwordFound) {
+        if (blocked) {
+            resultDiv.innerHTML += `
+                <div style="margin-top: 15px; padding: 15px; background: #00ff41; color: #000; border-radius: 5px; font-weight: bold; text-align: center;">
+                    ✅ PROTECTION ACTIVE! ✅<br>
+                    <div style="font-size: 14px; margin: 10px 0;">Attaque bloquée après ${attempts} tentatives</div>
+                    <div style="font-size: 12px;">
+                        Protection V2: ✅ Rate Limiting actif (max 5 tentatives)<br>
+                        Compte sécurisé: ${target.username}
+                    </div>
+                </div>
+            `;
+        } else {
+            progressDiv.innerHTML += `<div style="color: #ffc107; margin-top: 10px;">⚠️ Mot de passe non trouvé dans la liste (${attempts} tentatives)</div>`;
+        }
+    }
+}
+
+/**
+ * updateLastTransactionDisplay - Met à jour l'affichage de la dernière transaction capturée
+ */
+function updateLastTransactionDisplay() {
+    const detailsElement = document.getElementById('lastTransactionDetails');
+    if (AppState.lastRequest) {
+        detailsElement.innerHTML = `
+            <div style="color: #00ff41;">✓ Transaction capturée</div>
+            <div style="margin-top: 5px; font-size: 13px;">
+                De: User ${AppState.lastRequest.from_user_id} → Vers: User ${AppState.lastRequest.to_user_id}<br>
+                Montant: ${AppState.lastRequest.amount.toFixed(2)} FCFA<br>
+                Timestamp: ${AppState.lastRequest.timestamp}<br>
+                Capturée le: ${AppState.lastRequest.captured_at}
+            </div>
+        `;
+    } else {
+        detailsElement.innerHTML = 'Aucune transaction capturée. Effectuez un transfert d\'abord.';
+    }
+}
+
+/**
+ * runReplayAttack - Exécute une attaque par rejeu (replay attack) RÉELLE
+ * 
+ * Explication: Test de la protection anti-rejeu via timestamp
+ * L'attaque REJOUE la dernière transaction capturée (mêmes données exactes)
+ * 
+ * Scénario: "Double dépense" - rejouer un transfert d'argent
+ * - V1: Accepte la requête plusieurs fois (double dépense possible!)
+ * - V2: Rejette avec erreur 403 (timestamp trop ancien, max 10s)
+ */
+async function runReplayAttack() {
     if (!AppState.token) {
-        displayResult('bruteforceResult', {error: 'Veuillez vous connecter d\'abord'}, 'error');
+        displayResult('replayResult', {error: 'Veuillez vous connecter d\'abord'}, 'error');
         return;
     }
     
-    // Afficher un message pendant l'exécution de l'attaque
-    displayResult('bruteforceResult', {message: 'Envoi de 20 requêtes...'}, 'warning');
-    
-    try {
-        const response = await fetch(`${AppState.apiBaseUrl}/system/simulation`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                script_name: 'bruteforce',
-                target_url: `${AppState.apiBaseUrl}/${AppState.targetVersion}`,
-                token: String(AppState.token)  // Convertir en string
-            })
-        });
-        
-        const data = await response.json();
-        displayResult('bruteforceResult', data, data.success ? 'error' : 'success');
-        await showAttackAudit('bruteforce');
-        
-    } catch (error) {
-        displayResult('bruteforceResult', {error: error.message}, 'error');
-    }
-}
-
-/**
- * runReplayAttack - Exécute une attaque par rejeu (replay attack)
- * 
- * Explication: Test de la protection anti-rejeu via timestamp
- * L'attaque attend 11 secondes puis renvoie la MÊME requête avec
- * l'ancien timestamp.
- * 
- * Scénario: "Double dépense" - rejouer un transfert d'argent
- * - V1: Accepte la requête expirée (double dépense possible!)
- * - V2: Rejette avec erreur 403 (timestamp trop ancien, max 10s)
- * 
- * Prérequis: Effectuer un transfert d'abord pour capturer la requête
- */
-async function runReplayAttack() {
-    if (!AppState.token || !AppState.lastRequest) {
+    if (!AppState.lastRequest) {
         displayResult('replayResult', {
-            error: 'Veuillez envoyer de l\'argent d\'abord pour capturer une requête'
+            error: 'Aucune transaction capturée. Effectuez un transfert dans l\'onglet "Opérations Bancaires" d\'abord.'
         }, 'error');
         return;
     }
     
-    // Informer l'utilisateur que l'attaque est en cours (attend 11s)
-    displayResult('replayResult', {message: 'Attente de 11 secondes pour expiration du timestamp...'}, 'warning');
+    // Informer l'utilisateur que l'attaque est en cours
+    displayResult('replayResult', {
+        message: `Rejeu de la transaction capturée (${AppState.lastRequest.amount} FCFA de User ${AppState.lastRequest.from_user_id} vers User ${AppState.lastRequest.to_user_id})...`
+    }, 'warning');
     
     try {
-        // Créer les headers avec timestamp actuel
-        const headers = {
-            "X-Timestamp": Math.floor(Date.now() / 1000).toString()
-        };
-        
         const response = await fetch(`${AppState.apiBaseUrl}/system/simulation`, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
                 script_name: 'replay',
                 target_url: `${AppState.apiBaseUrl}/${AppState.targetVersion}`,
-                token: String(AppState.token),  // Convertir en string
-                payload: AppState.lastRequest,
-                headers: headers  // Ajouter les headers avec timestamp
+                token: String(AppState.token),
+                from_user_id: AppState.lastRequest.from_user_id,
+                to_user_id: AppState.lastRequest.to_user_id,
+                amount: AppState.lastRequest.amount,
+                original_timestamp: AppState.lastRequest.timestamp
             })
         });
         
         const data = await response.json();
-        displayResult('replayResult', data, data.success ? 'error' : 'success');
-        await showAttackAudit('replay');
+        
+        // Affichage personnalisé des résultats Replay
+        const resultDiv = document.getElementById('replayResult');
+        
+        if (data.success) {
+            // ATTAQUE RÉUSSIE (V1) - Transaction rejouée
+            resultDiv.className = 'result error';
+            resultDiv.innerHTML = `
+                <div style="padding: 15px; background: #ff0000; color: #fff; border-radius: 5px; margin-bottom: 15px;">
+                    <div style="font-size: 18px; font-weight: bold; text-align: center;">🚨 ATTAQUE REPLAY RÉUSSIE! 🚨</div>
+                </div>
+                <div style="background: #1d2d44; padding: 15px; border-radius: 5px; border-left: 4px solid #ff6b6b;">
+                    <div style="color: #ff6b6b; font-weight: bold; margin-bottom: 10px;">⚠️ Transaction rejouée avec succès:</div>
+                    <div style="color: #c9d1d9; font-size: 14px; line-height: 1.8;">
+                        <div>💸 <strong>Montant dupliqué:</strong> ${AppState.lastRequest.amount} FCFA</div>
+                        <div>👤 <strong>De:</strong> Utilisateur #${AppState.lastRequest.from_user_id}</div>
+                        <div>👤 <strong>Vers:</strong> Utilisateur #${AppState.lastRequest.to_user_id}</div>
+                        <div>🔄 <strong>Transaction:</strong> ${data.message || 'Exécutée plusieurs fois avec la même requête'}</div>
+                    </div>
+                    <div style="margin-top: 15px; padding: 10px; background: #0d0d0d; border-radius: 3px; color: #ffc107;">
+                        ⚠️ <strong>Impact:</strong> L'attaquant peut capturer une requête de paiement et la renvoyer plusieurs fois pour voler de l'argent!
+                    </div>
+                </div>
+            `;
+        } else {
+            // ATTAQUE BLOQUÉE (V2) - Timestamp protection
+            resultDiv.className = 'result success';
+            resultDiv.innerHTML = `
+                <div style="padding: 15px; background: #00ff41; color: #000; border-radius: 5px; margin-bottom: 15px;">
+                    <div style="font-size: 18px; font-weight: bold; text-align: center;">✅ ATTAQUE REPLAY BLOQUÉE!</div>
+                </div>
+                <div style="background: #1d2d44; padding: 15px; border-radius: 5px; border-left: 4px solid #00ff41;">
+                    <div style="color: #00ff41; font-weight: bold; margin-bottom: 10px;">🛡️ Protection active:</div>
+                    <div style="color: #c9d1d9; font-size: 14px; line-height: 1.8;">
+                        <div>✓ La validation de timestamp a détecté la requête rejouée</div>
+                        <div>✓ ${data.message || 'Requête trop ancienne ou déjà utilisée'}</div>
+                    </div>
+                    <div style="margin-top: 15px; padding: 10px; background: #0d0d0d; border-radius: 3px; color: #58a6ff;">
+                        ℹ️ <strong>Explication:</strong> La V2 vérifie que le timestamp est récent (max 30 secondes) pour empêcher le replay.
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Rafraîchir le profil après l'attaque pour voir les changements de solde
+        setTimeout(() => {
+            if (AppState.lastRequest.from_user_id === AppState.userId) {
+                getProfile();
+            }
+        }, 1000);
         
     } catch (error) {
-        displayResult('replayResult', {error: error.message}, 'error');
+        const resultDiv = document.getElementById('replayResult');
+        resultDiv.className = 'result error';
+        resultDiv.innerHTML = `<div style="color: #ff6b6b;">❌ Erreur: ${error.message}</div>`;
     }
 }
 
@@ -574,16 +815,22 @@ async function runAudit() {
         const data = await response.json();
         
         console.log('Audit response:', data); // Debug
+        console.log('Response status:', response.status); // Debug
         console.log('Results count:', data.report?.results?.length || 0); // Debug
         
         if (response.ok && data.report) {
             displayAuditReport(data.report);
+        } else if (data.error) {
+            terminal.innerHTML += `<div class="terminal-line error">[ERREUR] ${data.error}</div>`;
+            if (data.raw_output) {
+                terminal.innerHTML += `<div class="terminal-line error">Détails: ${data.raw_output.substring(0, 200)}</div>`;
+            }
         } else {
-            terminal.innerHTML += '<div class="terminal-line error">[ÉCHEC] Échec de l\'audit</div>';
+            terminal.innerHTML += '<div class="terminal-line error">[ERREUR] Réponse non valide du serveur</div>';
         }
         
     } catch (error) {
-        terminal.innerHTML += `<div class="terminal-line error">[ERREUR] ${error.message}</div>`;
+        terminal.innerHTML += `<div class="terminal-line error">[ERREUR] Load failed: ${error.message}</div>`;
     }
 }
 
@@ -873,7 +1120,13 @@ function displayTestResults(data, container) {
     const isV1 = version === 'v1';
     const headerColor = isV1 ? '#ff6b6b' : '#00ff41';
     const headerBg = isV1 ? '#332020' : '#203220';
-    const headerTitle = isV1 ? '[ALERT] TESTS V1 - VULNÉRABILITÉS' : '[OK] TESTS V2 - PROTECTIONS';
+    const headerTitle = isV1 
+        ? '🚨 [VULNÉRABILITÉS DÉTECTÉES] Tests V1 - API Non Sécurisée' 
+        : '✅ [SÉCURITÉ VALIDÉE] Tests V2 - API Zero-Trust Sécurisée';
+    
+    const versionExplanation = isV1
+        ? '⚠️ Les tests réussis (PASS) indiquent des vulnérabilités exploitables - attaques ayant réussi'
+        : '🛡️ Les tests réussis (PASS) indiquent des protections actives - attaques bloquées avec succès';
     
     summary.style.cssText = `margin-bottom: 20px; padding: 15px; background: ${headerBg}; border-left: 3px solid ${headerColor}; border-radius: 4px;`;
     
@@ -881,40 +1134,59 @@ function displayTestResults(data, container) {
         ? Math.round((passed / totalTests) * 100) 
         : 0;
     
+    const statusMessage = isV1
+        ? (failed > 0 
+            ? `${failed} protection(s) détectée(s) - certaines attaques bloquées` 
+            : 'Système totalement vulnérable - toutes les attaques réussissent')
+        : (failed > 0 
+            ? `⚠️ ${failed} protection(s) échouée(s) - système partiellement exposé` 
+            : '🎯 Sécurité optimale - toutes les attaques ont été bloquées');
+    
     summary.innerHTML = `
         <div style="font-size: 16px; font-weight: bold; margin-bottom: 10px; color: ${headerColor};">
             ${headerTitle}
         </div>
-        <div style="font-size: 12px; color: #8b949e; margin-bottom: 10px;">
-            VERSION TESTÉE: ${isV1 ? 'API VULNÉRABLE' : 'API SÉCURISÉE'}
+        <div style="font-size: 11px; color: #58a6ff; margin-bottom: 12px; padding: 8px; background: rgba(88, 166, 255, 0.1); border-radius: 3px;">
+            ${versionExplanation}
         </div>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
             <div>
-                <strong>Total:</strong> ${totalTests} tests<br>
-                <strong style="color: #00ff41;">[OK] Passés:</strong> ${passed}<br>
-                <strong style="color: #ff6b6b;">[FAIL] Échoués:</strong> ${failed}
+                <strong>📊 Total de Tests:</strong> ${totalTests} scénarios<br>
+                <strong style="color: #00ff41;">✓ ${isV1 ? 'Attaques Réussies' : 'Protections Actives'}:</strong> ${passed}<br>
+                <strong style="color: #ff6b6b;">✗ ${isV1 ? 'Attaques Bloquées' : 'Protections Manquantes'}:</strong> ${failed}
             </div>
             <div>
-                <strong>[DURÉE] </strong> ${duration ? duration.toFixed(2) : '0'}s<br>
-                <strong>[TAUX] Taux de Réussite:</strong> ${passedPercent}%<br>
-                ${skipped > 0 ? `<strong style="color: #ffc107;">[SKIP] Ignorés:</strong> ${skipped}` : ''}
+                <strong>⏱️ Durée d'Exécution:</strong> ${duration ? duration.toFixed(2) : '0'}s<br>
+                <strong>📈 Taux de ${isV1 ? 'Vulnérabilité' : 'Protection'}:</strong> ${passedPercent}%<br>
+                ${skipped > 0 ? `<strong style="color: #ffc107;">⊘ Tests Ignorés:</strong> ${skipped}` : ''}
             </div>
+        </div>
+        <div style="margin-top: 12px; padding: 8px; background: ${isV1 ? 'rgba(255, 107, 107, 0.1)' : 'rgba(0, 255, 65, 0.1)'}; border-radius: 3px; font-size: 11px; color: ${headerColor}; font-weight: bold;">
+            📋 RÉSULTAT: ${statusMessage}
         </div>
     `;
     container.appendChild(summary);
     
     if (tests.length === 0) {
-        container.innerHTML += '<div class="terminal-line" style="color: #8b949e;">[INFO] Aucun test disponible</div>';
+        container.innerHTML += '<div class="terminal-line" style="color: #8b949e;">ℹ️ [INFO] Aucun test disponible pour cette version</div>';
         return;
     }
     
-    // Titre de la sección
+    // Titre de la section avec description détaillée
     const sectionTitle = document.createElement('div');
     sectionTitle.style.cssText = `font-weight: bold; color: ${headerColor}; margin-bottom: 10px; font-size: 14px;`;
     sectionTitle.innerHTML = isV1 
-        ? '[V1] Tests de Vulnérabilités - Ce que les attaquants peuvent faire'
-        : '[V2] Tests de Protections - Comment nous nous protégeons';
+        ? '🎯 [V1 - TESTS D\'ATTAQUES] Scénarios d\'Exploitation de Vulnérabilités'
+        : '🛡️ [V2 - TESTS DE SÉCURITÉ] Validation des Mécanismes de Protection';
     container.appendChild(sectionTitle);
+    
+    // Description explicative
+    const descriptionDiv = document.createElement('div');
+    descriptionDiv.style.cssText = `font-size: 11px; color: #8b949e; margin-bottom: 15px; padding-left: 10px; border-left: 2px solid ${headerColor};`;
+    descriptionDiv.innerHTML = isV1
+        ? '📖 Chaque test vérifie si une attaque peut être exécutée. Un test PASSÉ signifie que l\'attaque a réussi (vulnérabilité confirmée).'
+        : '📖 Chaque test vérifie si une protection est active. Un test PASSÉ signifie que l\'attaque a été bloquée (protection confirmée).';
+    container.appendChild(descriptionDiv);
     
     // Mostrar los tests (el endpoint retorna solo tests para la versión solicitada)
     tests.forEach(test => {
@@ -936,24 +1208,36 @@ function createTestLine(test, version) {
     line.style.cssText = 'padding: 8px; margin: 5px 0; background: #0d1117; border-radius: 3px;';
     
     // Déterminer l'icône et la couleur selon le résultat ET la version
-    let icon, color;
+    let icon, color, statusLabel;
     const outcome = test.outcome || 'unknown';
     
     if (outcome === 'passed') {
-        // V1 qui passe = Vulnérabilité confirmée
-        // V2 qui passe = Protection confirmée
+        // V1 qui passe = Vulnérabilité confirmée (mauvais pour la sécurité)
+        // V2 qui passe = Protection confirmée (bon pour la sécurité)
         if (version === 'v1') {
-            icon = '[VULNÉRABLE]';
+            icon = '⚠️';
+            statusLabel = '[EXPLOITABLE]';
             color = '#ff6b6b';  // Rouge pour vulnérabilité
         } else {
-            icon = '[SÉCURISÉ]';
+            icon = '✅';
+            statusLabel = '[PROTÉGÉ]';
             color = '#00ff41';  // Vert pour protection
         }
     } else if (outcome === 'failed') {
-        icon = '[FAIL]';
-        color = '#ff6b6b';
+        // V1 qui échoue = Protection détectée (bon)
+        // V2 qui échoue = Protection manquante (mauvais)
+        if (version === 'v1') {
+            icon = '🛡️';
+            statusLabel = '[BLOQUÉ]';
+            color = '#00ff41';  // Vert car c'est bon
+        } else {
+            icon = '❌';
+            statusLabel = '[EXPOSÉ]';
+            color = '#ff6b6b';  // Rouge car c'est mauvais
+        }
     } else {
-        icon = '[SKIP]';
+        icon = '⊘';
+        statusLabel = '[IGNORÉ]';
         color = '#ffc107';
     }
     
@@ -966,10 +1250,10 @@ function createTestLine(test, version) {
         .trim();
     
     line.innerHTML = `
-        <span style="color: ${color}; font-weight: bold;">${icon}</span>
-        <span style="margin-left: 10px;">${cleanName}</span>
-        <span style="float: right; color: #8b949e; font-size: 12px;">
-            ${test.duration ? test.duration.toFixed(3) : '0'}s
+        <span style="color: ${color}; font-weight: bold;">${icon} ${statusLabel}</span>
+        <span style="margin-left: 10px; color: #e0e0e0;">${cleanName}</span>
+        <span style="float: right; color: #8b949e; font-size: 11px;">
+            ⏱️ ${test.duration ? test.duration.toFixed(3) : '0.000'}s
         </span>
     `;
     
@@ -988,6 +1272,9 @@ function createTestLine(test, version) {
  */
 window.addEventListener('DOMContentLoaded', () => {
     const selector = document.getElementById('userSelector');
+    
+    // Initialiser l'affichage de la dernière transaction
+    updateLastTransactionDisplay();
     
     // Liste des utilisateurs de test avec leurs identifiants
     const users = [
@@ -1160,5 +1447,48 @@ async function updateUserTransactionTable() {
         const tbody = document.getElementById('userTransactionBody');
         tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #ff6b6b;">Erreur: ${error.message}</td></tr>`;
         document.getElementById('userUpdateStatus').textContent = `[ERREUR] ${error.message}`;
+    }
+}
+
+/**
+ * SUPPORT OPTIONNEL OAUTH2 - Ces fonctions n'interfèrent PAS avec le fonctionnement existant
+ * Elles peuvent être utilisées pour sauvegarder/restaurer les tokens en localStorage
+ */
+
+// Optionnel: Sauvegarder le token après login (à faire à la fin de la fonction login() existante)
+function saveToken(token, username, userId, expiryTime) {
+    try {
+        localStorage.setItem('oauth2_token', token);
+        localStorage.setItem('oauth2_username', username);
+        localStorage.setItem('oauth2_user_id', userId);
+        localStorage.setItem('oauth2_expiry', expiryTime);
+    } catch (e) {
+        // Silencieusement échouer si localStorage n'existe pas
+    }
+}
+
+// Optionnel: Récupérer le token depuis localStorage
+function getStoredToken() {
+    try {
+        return {
+            token: localStorage.getItem('oauth2_token'),
+            username: localStorage.getItem('oauth2_username'),
+            userId: localStorage.getItem('oauth2_user_id'),
+            expiry: localStorage.getItem('oauth2_expiry')
+        };
+    } catch (e) {
+        return {token: null, username: null, userId: null, expiry: null};
+    }
+}
+
+// Optionnel: Decoder un JWT pour extraire les infos
+function decodeJWT(token) {
+    try {
+        const parts = token.split('.');
+        if (parts.length !== 3) return null;
+        const payload = JSON.parse(atob(parts[1]));
+        return payload;
+    } catch (e) {
+        return null;
     }
 }

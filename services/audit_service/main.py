@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from datetime import datetime
+from typing import Optional, Dict, Any
 import sys
 import os
 
@@ -50,18 +51,13 @@ audit_logs = []
 # MODÈLES
 # ============================================================================
 
-class AuditLogEntry(BaseModel):
-    action: str
-    user_id: int = None
-    details: dict = {}
-    timestamp: str = None
-
 class AuditLog(BaseModel):
     action: str
-    from_user: int = None
-    to_user: int = None
-    amount: float = None
-    timestamp: str = None
+    from_user: Optional[int] = None
+    to_user: Optional[int] = None
+    amount: Optional[float] = None
+    timestamp: Optional[str] = None
+    details: Optional[Dict[str, Any]] = None
 
 # ============================================================================
 # ENDPOINTS
@@ -74,22 +70,30 @@ async def log_audit(entry: AuditLog):
     
     Utilisé par les autres services pour logger les événements sécurité.
     """
-    log_entry = {
-        "id": len(audit_logs) + 1,
-        "action": entry.action,
-        "from_user": entry.from_user,
-        "to_user": entry.to_user,
-        "amount": entry.amount,
-        "timestamp": entry.timestamp or datetime.utcnow().isoformat()
-    }
-    
-    audit_logs.append(log_entry)
-    
-    return {
-        "success": True,
-        "log_id": log_entry["id"],
-        "message": "Event logged"
-    }
+    try:
+        log_entry = {
+            "id": len(audit_logs) + 1,
+            "action": entry.action,
+            "from_user": entry.from_user,
+            "to_user": entry.to_user,
+            "amount": entry.amount,
+            "timestamp": entry.timestamp or datetime.utcnow().isoformat(),
+            "details": entry.details or {}
+        }
+        
+        audit_logs.append(log_entry)
+        
+        return {
+            "success": True,
+            "log_id": log_entry["id"],
+            "message": "Event logged"
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": str(e),
+            "message": "Failed to log event"
+        }
 
 @app.get("/logs")
 async def get_audit_logs(limit: int = 100):

@@ -11,7 +11,8 @@ Service d'authentification distribué:
 Port: 8001
 """
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Depends
+from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import sys
@@ -31,8 +32,8 @@ from shared.security_utils import limiter
 
 app = FastAPI(
     title="Auth Service",
-    description="Microservice d'authentification JWT",
-    version="1.0.0"
+    description="Microservice d'authentification JWT (OAuth2 Compliant)",
+    version="1.1.0"
 )
 
 # Rate limiting
@@ -55,6 +56,10 @@ class LoginRequest(BaseModel):
     username: str
     password: str
 
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
 class TokenVerifyRequest(BaseModel):
     token: str
 
@@ -62,28 +67,52 @@ class TokenVerifyRequest(BaseModel):
 # ENDPOINTS
 # ============================================================================
 
-@app.post("/login")
+@app.post("/token", response_model=Token)
 @limiter.limit(RATE_LIMIT_LOGIN)
-async def login(body: LoginRequest, request: Request):
+async def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
     """
-    Authentifier un utilisateur et retourner un JWT token.
+    Authentifier un utilisateur et retourner un JWT token au format OAuth2.
     
     Vérifications:
     - Utilisateur existe
     - Mot de passe correct
     - Compte actif (is_active=True)
     """
-    user = get_user_by_username(body.username)
+    user = get_user_by_username(form_data.username)
     
-    if not user or not verify_password(body.password, user["password"]):
-        raise HTTPException(status_code=401, detail="Identifiants invalides")
+    if not user or not verify_password(form_data.password, user["password"]):
+        raise HTTPException(
+            status_code=401, 
+            detail="Identifiants invalides",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     
     # Vérifier que le compte est actif
     if not user.get("is_active", True):
         raise HTTPException(status_code=403, detail="Compte désactivé")
     
     # Générer JWT
-    token = create_access_token({"sub": str(user["id"]), "role": user["role"]})
+    access_token = create_access_token(
+        data={"sub": user["username"], "user_id": user["id"], "role": user["role"]}
+    )
+    
+    return {"access_token": access_token, "token_type": "bearer"}
+
+@app.post("/login")
+async def legacy_login(body: LoginRequest, request: Request):
+    """
+    [DEPRECATED] Ancien endpoint de login. Utiliser /token.
+    ⚠️ VERSION V1 - VULNÉRABLE: AUCUNE protection contre brute force!
+    """
+    user = get_user_by_username(body.username)
+    
+    if not user or not verify_password(body.password, user["password"]):
+        raise HTTPException(status_code=401, detail="Identifiants invalides")
+    
+    if not user.get("is_active", True):
+        raise HTTPException(status_code=403, detail="Compte désactivé")
+    
+    token = create_access_token({"sub": str(user["id"]), "role": user["role"], "user_id": user["id"]})
     
     return {
         "success": True,

@@ -27,10 +27,16 @@ def send_transfer_request(url: str, headers: dict, payload: dict, request_num: i
             "error": str(e)
         }
 
-def run_bruteforce_attack(target_url: str, token: str):
+def run_bruteforce_attack(target_url: str, token: str, num_requests: int = 20, target_user_id: int = 1):
     """
-    Execute brute force attack: Send 20 requests in rapid succession.
+    Execute brute force attack: Send multiple requests in rapid succession.
     V1 should accept all. V2 should rate limit (429 errors).
+    
+    Args:
+        target_url: API base URL
+        token: Authentication token
+        num_requests: Number of requests to send (default: 20)
+        target_user_id: Target user for transfers (default: 1)
     """
     try:
         # Determine API version
@@ -38,7 +44,7 @@ def run_bruteforce_attack(target_url: str, token: str):
         
         # Prepare request
         url = f"{target_url}/transfer"
-        payload = {"to_user_id": 1, "amount": 100}
+        payload = {"to_user_id": target_user_id, "amount": 100}
         
         if api_version == "v1":
             headers = {}
@@ -55,7 +61,7 @@ def run_bruteforce_attack(target_url: str, token: str):
         with ThreadPoolExecutor(max_workers=10) as executor:
             futures = [
                 executor.submit(send_transfer_request, url, headers, payload, i)
-                for i in range(1, 21)
+                for i in range(1, num_requests + 1)
             ]
             
             for future in as_completed(futures):
@@ -70,12 +76,12 @@ def run_bruteforce_attack(target_url: str, token: str):
         
         # Determine outcome
         if api_version == "v1":
-            if successful_requests == 20:
+            if successful_requests >= num_requests * 0.9:  # 90% success rate
                 return {
                     "success": True,
-                    "message": f"🚨 BRUTE FORCE SUCCESSFUL! All 20 requests accepted in {duration:.2f}s",
+                    "message": f"🚨 BRUTE FORCE SUCCESSFUL! {successful_requests}/{num_requests} requests accepted in {duration:.2f}s",
                     "details": {
-                        "total_requests": 20,
+                        "total_requests": num_requests,
                         "successful": successful_requests,
                         "rate_limited": rate_limited_requests,
                         "duration_seconds": round(duration, 2),
@@ -87,9 +93,9 @@ def run_bruteforce_attack(target_url: str, token: str):
             if rate_limited_requests > 0:
                 return {
                     "success": False,
-                    "message": f"✅ BRUTE FORCE BLOCKED! {rate_limited_requests}/20 requests rate-limited",
+                    "message": f"✅ BRUTE FORCE BLOCKED! {rate_limited_requests}/{num_requests} requests rate-limited",
                     "details": {
-                        "total_requests": 20,
+                        "total_requests": num_requests,
                         "successful": successful_requests,
                         "rate_limited": rate_limited_requests,
                         "duration_seconds": round(duration, 2),
@@ -101,7 +107,7 @@ def run_bruteforce_attack(target_url: str, token: str):
                     "success": True,
                     "message": "Attack succeeded - no rate limiting detected",
                     "details": {
-                        "total_requests": 20,
+                        "total_requests": num_requests,
                         "successful": successful_requests,
                         "rate_limited": rate_limited_requests
                     }
@@ -109,7 +115,7 @@ def run_bruteforce_attack(target_url: str, token: str):
         
         return {
             "success": False,
-            "message": f"Attack completed: {successful_requests}/20 successful",
+            "message": f"Attack completed: {successful_requests}/{num_requests} successful",
             "details": {"successful": successful_requests, "rate_limited": rate_limited_requests}
         }
     
@@ -124,10 +130,12 @@ def main():
     parser = argparse.ArgumentParser(description="Brute Force / DoS Attack Simulation")
     parser.add_argument("--target", required=True, help="Target API URL (e.g., http://localhost:8000/v1)")
     parser.add_argument("--token", required=True, help="Authentication token")
+    parser.add_argument("--requests", type=int, default=20, help="Number of requests to send (default: 20)")
+    parser.add_argument("--victim-id", type=int, default=1, help="Target user ID (default: 1)")
     
     args = parser.parse_args()
     
-    result = run_bruteforce_attack(args.target, args.token)
+    result = run_bruteforce_attack(args.target, args.token, args.requests, args.victim_id)
     print(json.dumps(result, indent=2))
     
     sys.exit(0 if result["success"] else 1)

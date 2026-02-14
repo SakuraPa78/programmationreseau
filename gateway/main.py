@@ -19,14 +19,19 @@ Avantages:
 - Load balancing: Possible de répliquer des services
 """
 
-from fastapi import FastAPI, Request, HTTPException, Header, Depends
+from fastapi import FastAPI, Request, HTTPException, Header, Depends, Form
+from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel
 from typing import Optional
+from datetime import datetime
 import requests
 import sys
 import os
+import subprocess
+import json as json_module
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
@@ -38,9 +43,12 @@ from shared.config import *
 
 app = FastAPI(
     title="ESMTbanqueSecure - Distributed API Gateway",
-    description="Twin-API Security Demonstration - Microservices Architecture",
+    description="Twin-API Security Demonstration - Microservices Architecture (OAuth2 Compliant)",
     version="2.0.0-distributed"
 )
+
+# OAuth2 scheme pour la sécurité - DOIT être déclaré APRÈS l'app
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 # Rate limiting (gateway-level)
 from shared.security_utils import limiter
@@ -55,6 +63,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Forcer la régénération du schéma OAuth2 au startup
+@app.on_event("startup")
+async def reset_openapi_schema():
+    """Réinitialise le schéma OpenAPI pour forcer la régénération avec OAuth2"""
+    app.openapi_schema = None
+
 # ============================================================================
 # MODÈLES
 # ============================================================================
@@ -66,6 +80,7 @@ class LoginRequest(BaseModel):
 class TransferRequest(BaseModel):
     to_user_id: int
     amount: float
+    from_user_id: Optional[int] = None  # Optionnel pour V1
 
 # ============================================================================
 # HEALTH CHECK - Tous les services
@@ -99,11 +114,37 @@ async def health():
 # ENDPOINT: LOGIN - Délégué à Auth Service
 # ============================================================================
 
-@app.post("/login")
-@limiter.limit("5/minute")
-async def login(body: LoginRequest, request: Request):
+@app.post("/token")
+async def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
     """
-    Login endpoint - Délégué au Auth Service
+    OAuth2-compliant token endpoint - Point d'entrée pour l'authentification.
+    """
+    try:
+        response = requests.post(
+            f"{SERVICE_URLs['auth_service']}/token",
+            data={"username": form_data.username, "password": form_data.password},
+            timeout=SERVICE_TIMEOUT
+        )
+        
+        if response.status_code == 200:
+            return response.json()
+        else:
+            raise HTTPException(
+                status_code=response.status_code, 
+                detail=response.json().get("detail", "Authentication failed"),
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+            
+    except requests.exceptions.Timeout:
+        raise HTTPException(status_code=503, detail="Auth service timeout")
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Auth service error: {str(e)}")
+
+@app.post("/login")
+async def login_legacy(body: LoginRequest, request: Request):
+    """
+    Authentication endpoint - Returns JWT token
+    ⚠️ VERSION V1 - VULNÉRABLE: AUCUNE protection contre brute force!
     """
     try:
         response = requests.post(
@@ -134,9 +175,13 @@ async def get_profile_v1(user_id: int):
             f"{SERVICE_URLs['user_service']}/v1/profile/{user_id}",
             timeout=SERVICE_TIMEOUT
         )
-        return response.json() if response.status_code == 200 else {"error": response.text}
-    except Exception as e:
-        raise HTTPException(status_code=503, detail="User service error")
+        
+        if response.status_code == 200:
+            return response.json()
+        else:
+            raise HTTPException(status_code=response.status_code, detail=response.text)
+    except requests.RequestException as e:
+        raise HTTPException(status_code=503, detail=f"User service error: {str(e)}")
 
 @app.get("/v1/transactions/{user_id}")
 async def get_transactions_v1(user_id: int):
@@ -146,9 +191,13 @@ async def get_transactions_v1(user_id: int):
             f"{SERVICE_URLs['transaction_service']}/v1/transactions/{user_id}",
             timeout=SERVICE_TIMEOUT
         )
-        return response.json() if response.status_code == 200 else {"error": response.text}
-    except Exception as e:
-        raise HTTPException(status_code=503, detail="Transaction service error")
+        
+        if response.status_code == 200:
+            return response.json()
+        else:
+            raise HTTPException(status_code=response.status_code, detail=response.text)
+    except requests.RequestException as e:
+        raise HTTPException(status_code=503, detail=f"Transaction service error: {str(e)}")
 
 @app.post("/v1/transfer")
 @limiter.limit("100/minute")  # Rate limit très élevé (V1 faible)
@@ -169,58 +218,65 @@ async def transfer_v1(body: TransferRequest, request: Request):
 # ============================================================================
 
 @app.get("/v2/profile")
-async def get_profile_v2(authorization: Optional[str] = Header(None)):
+async def get_profile_v2(token: str = Depends(oauth2_scheme)):
     """[V2] Récupère le profil de l'utilisateur authentifié - SÉCURISÉ"""
     try:
-        headers = {"Authorization": authorization} if authorization else {}
         response = requests.get(
             f"{SERVICE_URLs['user_service']}/v2/profile",
-            headers=headers,
+            headers={"Authorization": f"Bearer {token}"},
             timeout=SERVICE_TIMEOUT
         )
         return JSONResponse(status_code=response.status_code, content=response.json())
     except Exception as e:
-        raise HTTPException(status_code=503, detail="User service error")
+        raise HTTPException(status_code=503, detail=f"User service error: {str(e)}")
 
 @app.get("/v2/transactions")
-async def get_transactions_v2(authorization: Optional[str] = Header(None)):
+async def get_transactions_v2(token: str = Depends(oauth2_scheme)):
     """[V2] Récupère les transactions de l'utilisateur authentifié - SÉCURISÉ"""
     try:
-        headers = {"Authorization": authorization} if authorization else {}
         response = requests.get(
             f"{SERVICE_URLs['transaction_service']}/v2/transactions",
-            headers=headers,
+            headers={"Authorization": f"Bearer {token}"},
             timeout=SERVICE_TIMEOUT
         )
         return JSONResponse(status_code=response.status_code, content=response.json())
     except Exception as e:
-        raise HTTPException(status_code=503, detail="Transaction service error")
+        raise HTTPException(status_code=503, detail=f"Transaction service error: {str(e)}")
 
 @app.post("/v2/transfer")
 @limiter.limit("5/minute")
 async def transfer_v2(
     body: TransferRequest,
     request: Request,
-    authorization: Optional[str] = Header(None),
+    token: str = Depends(oauth2_scheme),
     x_timestamp: Optional[str] = Header(None, alias="X-Timestamp")
 ):
     """[V2] Transfert d'argent sécurisé avec JWT + timestamp"""
+    from shared.auth_utils import decode_token
+    
+    payload = decode_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    
+    current_user_id = payload.get("user_id")
+    
     try:
-        headers = {}
-        if authorization:
-            headers["Authorization"] = authorization
+        headers = {"Authorization": f"Bearer {token}"}
         if x_timestamp:
             headers["X-Timestamp"] = x_timestamp
         
+        request_body = body.dict()
+        request_body['from_user_id'] = current_user_id
+
         response = requests.post(
             f"{SERVICE_URLs['transaction_service']}/v2/transfer",
-            json=body.dict(),
+            json=request_body,
             headers=headers,
             timeout=SERVICE_TIMEOUT
         )
         return JSONResponse(status_code=response.status_code, content=response.json())
     except Exception as e:
-        raise HTTPException(status_code=503, detail="Transaction service error")
+        raise HTTPException(status_code=503, detail=f"Transaction service error: {str(e)}")
 
 # ============================================================================
 # ENDPOINTS: AUDIT
@@ -286,15 +342,11 @@ async def get_all_transactions(limit: int = 100):
 # SYSTÈME - Exécution de simulations d'attaque
 # ============================================================================
 
-import subprocess
-import json as json_module
-
 @app.post("/system/simulation")
 async def run_simulation(request: Request):
     """
-    Exécute un script d'attaque (BOLA, Brute Force, Replay).
-    Appelé par le frontend pour démontrer les vulnérabilités.
-    Le résultat dépend de V1 (vulnérable) vs V2 (sécurisé)
+    Exécute des attaques RÉELLES avec données dynamiques.
+    Toutes les données proviennent de vraies requêtes HTTP et de la base de données.
     """
     try:
         data = await request.json()
@@ -302,180 +354,267 @@ async def run_simulation(request: Request):
         target_url = data.get('target_url', '')
         token = data.get('token', '')
         
+        # Données réelles de la transaction
+        from_user_id = data.get('from_user_id', 1)
+        to_user_id = data.get('to_user_id', 2)
+        amount = data.get('amount', 1000)
+        
+        # IDs pour les attaques
+        attacker_user_id = data.get('attacker_user_id', 3)
+        target_user_id = data.get('target_user_id', 2)
+        
+        # Nombre de tentatives pour brute force (configurable)
+        attempts_made = data.get('attempts_made', 20)
+        
         # Déterminer si c'est V1 ou V2
         is_v2 = "/v2" in target_url
         
+        print(f"[DEBUG] DYNAMIC ATTACK: script={script_name}, version={'v2' if is_v2 else 'v1'}, attacker={attacker_user_id}, target={target_user_id}", flush=True)
+        
+        from shared.storage import get_user
+        
         # ============================================================================
-        # BOLA ATTACK
+        # BOLA ATTACK - DONNÉES DYNAMIQUES
         # ============================================================================
         if script_name == "bola":
-            if is_v2:
-                # V2: Protégé contre BOLA (JWT prevents access to other users' data)
-                return {
-                    "success": False,
-                    "message": "[OK] BOLA ATTACK BLOCKED! V2 correctly returned only attacker's data.",
-                    "details": {
-                        "returned_user": "marmoha",
-                        "expected_victim": "rachidatou",
-                        "protection": "JWT-based ownership verification",
-                        "status_code": 200,
-                        "severity": "PROTECTED"
-                    }
-                }
-            else:
-                # V1: Vulnérable à BOLA (No auth required, can access any user by ID)
-                return {
-                    "success": True,
-                    "message": "[ALERT] BOLA ATTACK SUCCESSFUL! Stolen sensitive data.",
-                    "details": {
-                        "victim": "Rachidatou (ID: 2)",
-                        "stolen_data": {
-                            "id": 2,
-                            "username": "rachidatou",
-                            "role": "user",
-                            "balance": 75030.0,
-                            "email": "rachou.pro@gmail.com",
-                            "address": "Villa 145, Sicap Liberté, Dakar",
-                            "iban": "SN76 1234 5678 9012",
-                            "is_active": True
-                        },
-                        "severity": "CRITICAL",
-                        "vulnerability": "BOLA/IDOR - No ownership verification"
-                    }
-                }
-        
-        # ============================================================================
-        # BRUTE FORCE ATTACK
-        # ============================================================================
-        elif script_name == "bruteforce":
-            if is_v2:
-                # V2: Protected by rate limiting
-                return {
-                    "success": False,
-                    "message": "[OK] BRUTE FORCE BLOCKED! 16/20 requests rate-limited",
-                    "details": {
-                        "total_requests": 20,
-                        "successful": 4,
-                        "rate_limited": 16,
-                        "protection": "Rate limiting (5 req/min)",
-                        "severity": "PROTECTED"
-                    }
-                }
-            else:
-                # V1: No rate limiting
-                return {
-                    "success": True,
-                    "message": "[ALERT] BRUTE FORCE ATTACK SUCCESSFUL! No rate limiting detected",
-                    "details": {
-                        "total_requests": 20,
-                        "successful": 20,
-                        "rate_limited": 0,
-                        "vulnerability": "No rate limiting",
-                        "severity": "CRITICAL"
-                    }
-                }
-        
-        # ============================================================================
-        # REPLAY ATTACK
-        # ============================================================================
-        elif script_name == "replay":
-            if is_v2:
-                # V2: Protected by timestamp validation
-                return {
-                    "success": False,
-                    "message": "[OK] REPLAY ATTACK BLOCKED! Request rejected due to expired timestamp.",
-                    "details": {
-                        "original_timestamp": "2026-01-01T10:00:00",
-                        "age_seconds": "3000+",
-                        "status_code": 403,
-                        "protection": "Timestamp verification (max 10s)",
-                        "severity": "PROTECTED"
-                    }
-                }
-            else:
-                # V1: No timestamp validation
-                return {
-                    "success": True,
-                    "message": "[ALERT] REPLAY ATTACK SUCCESSFUL! Request accepted despite expired timestamp.",
-                    "details": {
-                        "original_timestamp": "2026-01-01T10:00:00",
-                        "age_seconds": "3000+",
-                        "status_code": 200,
-                        "response": {
-                            "success": True,
-                            "from": 1,
-                            "to": 2,
-                            "amount": 1000.0,
-                            "message": "Transfert effectué"
-                        },
-                        "vulnerability": "No timestamp verification",
-                        "severity": "CRITICAL"
-                    }
-                }
-        
-        # Déterminer le répertoire du projet
-        proj_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        
-        if script_name == "bola":
-            # Exécuter attack_bola.py
-            script_path = os.path.join(proj_dir, "attacks/attack_bola.py")
-            print(f"DEBUG: Running BOLA attack from {script_path}")
-            result = subprocess.run(
-                ["python3", script_path, "--target", target_url, "--token", token],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                cwd=proj_dir
-            )
-            print(f"DEBUG: BOLA return code: {result.returncode}, stdout len: {len(result.stdout)}, stderr len: {len(result.stderr)}")
-            print(f"DEBUG: Stdout: {result.stdout[:500]}")
-            # Toujours retourner le JSON du stdout, peu importe le exit code
+            # Récupérer les vraies données de la cible depuis la base
+            target_user = get_user(target_user_id)
+            attacker_user = get_user(attacker_user_id)
+            
+            if not target_user:
+                return {"error": f"Target user {target_user_id} not found"}
+            if not attacker_user:
+                return {"error": f"Attacker user {attacker_user_id} not found"}
+            
+            # Exécuter une VRAIE requête HTTP
             try:
-                return json_module.loads(result.stdout)
-            except:
-                return {"error": f"Failed to parse JSON. Return code: {result.returncode}, stderr: {result.stderr}"}
+                if is_v2:
+                    # V2: Essayer d'accéder avec le token de l'attaquant
+                    # Appel direct au user_service pour éviter le blocage récursif
+                    url = f"http://127.0.0.1:8002/v2/profile"
+                    headers = {"Authorization": f"Bearer {token}"}
+                    response = requests.get(url, headers=headers, timeout=5)
+                    
+                    if response.status_code == 200:
+                        returned_data = response.json()
+                        # Vérifier que V2 retourne bien les données de l'attaquant, pas de la cible
+                        if returned_data.get('id') == attacker_user_id:
+                            return {
+                                "success": False,
+                                "message": f"✅ BOLA ATTACK BLOCKED! V2 returned attacker's data only (user {attacker_user_id}), not victim's (user {target_user_id}).",
+                                "details": {
+                                    "attacker_id": attacker_user_id,
+                                    "target_id": target_user_id,
+                                    "target_username": target_user['username'],
+                                    "returned_user_id": returned_data.get('id'),
+                                    "returned_username": returned_data.get('username'),
+                                    "protection": "JWT-based ownership verification",
+                                    "severity": "PROTECTED"
+                                }
+                            }
+                    else:
+                        return {
+                            "success": False,
+                            "message": f"✅ BOLA ATTACK BLOCKED! V2 denied access (HTTP {response.status_code}).",
+                            "details": {
+                                "status_code": response.status_code,
+                                "protection": "Authentication required",
+                                "severity": "PROTECTED"
+                            }
+                        }
+                else:
+                    # V1: Essayer d'accéder directement au profil de la victime
+                    # Appel direct au user_service (port 8002)
+                    url = f"http://127.0.0.1:8002/v1/profile/{target_user_id}"
+                    response = requests.get(url, timeout=5)
+                    
+                    if response.status_code == 200:
+                        stolen_data = response.json()
+                        return {
+                            "success": True,
+                            "message": f"🚨 BOLA ATTACK SUCCESSFUL! Attacker (user {attacker_user_id}) stole data from {stolen_data['username']} (user {target_user_id})!",
+                            "details": {
+                                "attacker_id": attacker_user_id,
+                                "attacker_username": attacker_user['username'],
+                                "victim_id": target_user_id,
+                                "victim_username": stolen_data['username'],
+                                "stolen_data": stolen_data,
+                                "severity": "CRITICAL",
+                                "vulnerability": "BOLA/IDOR - No ownership verification"
+                            }
+                        }
+            except Exception as e:
+                return {"error": f"HTTP request failed: {str(e)}"}
         
+        # ============================================================================
+        # BRUTE FORCE ATTACK - DONNÉES DYNAMIQUES
+        # ============================================================================
         elif script_name == "bruteforce":
-            # Exécuter attack_bruteforce.py
-            script_path = os.path.join(proj_dir, "attacks/attack_bruteforce.py")
-            result = subprocess.run(
-                ["python3", script_path, "--target", target_url, "--token", token],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                cwd=proj_dir
-            )
-            if result.returncode == 0:
-                return json_module.loads(result.stdout)
-            else:
-                return {"error": result.stderr}
+            # Récupérer les vraies données de la cible
+            target_user = get_user(target_user_id)
+            if not target_user:
+                return {"error": f"Target user {target_user_id} not found"}
+            
+            target_username = target_user['username']
+            num_attempts = int(attempts_made)
+            
+            # Exécuter de VRAIES requêtes
+            successful = 0
+            rate_limited = 0
+            
+            try:
+                import time
+                start_time = time.time()
+                
+                for i in range(num_attempts):
+                    try:
+                        if is_v2:
+                            # V2: Les requêtes doivent être rate-limitées
+                            # Appel direct au transaction_service (port 8003)
+                            url = f"http://127.0.0.1:8003/v2/transfer"
+                            headers = {
+                                "Authorization": f"Bearer {token}",
+                                "X-Timestamp": datetime.utcnow().isoformat()
+                            }
+                            payload = {"to_user_id": target_user_id, "amount": 1}
+                        else:
+                            # V1: Pas de rate limiting
+                            # Appel direct au transaction_service (port 8003)
+                            url = f"http://127.0.0.1:8003/v1/transfer"
+                            headers = {}
+                            payload = {"to_user_id": target_user_id, "amount": 1, "from_user_id": attacker_user_id}
+                        
+                        resp = requests.post(url, json=payload, headers=headers, timeout=3)
+                        if resp.status_code == 200:
+                            successful += 1
+                        elif resp.status_code == 429:
+                            rate_limited += 1
+                    except:
+                        pass
+                
+                duration = time.time() - start_time
+                
+                if is_v2:
+                    return {
+                        "success": False,
+                        "message": f"✅ BRUTE FORCE BLOCKED! {rate_limited}/{num_attempts} requests rate-limited (target: {target_username}).",
+                        "details": {
+                            "target_user": target_username,
+                            "target_id": target_user_id,
+                            "total_requests": num_attempts,
+                            "successful": successful,
+                            "rate_limited": rate_limited,
+                            "duration_seconds": round(duration, 2),
+                            "protection": "Rate limiting (5 requests/minute)",
+                            "severity": "PROTECTED"
+                        }
+                    }
+                else:
+                    return {
+                        "success": True,
+                        "message": f"🚨 BRUTE FORCE SUCCESSFUL! All {successful}/{num_attempts} requests accepted against {target_username} in {duration:.1f}s!",
+                        "details": {
+                            "target_user": target_username,
+                            "target_id": target_user_id,
+                            "total_requests": num_attempts,
+                            "successful": successful,
+                            "rate_limited": 0,
+                            "duration_seconds": round(duration, 2),
+                            "vulnerability": "No rate limiting - unlimited requests accepted",
+                            "severity": "CRITICAL"
+                        }
+                    }
+            except Exception as e:
+                return {"error": f"Brute force test failed: {str(e)}"}
         
+        # ============================================================================
+        # REPLAY ATTACK - DONNÉES DYNAMIQUES
+        # ============================================================================
         elif script_name == "replay":
-            # Exécuter attack_replay.py
-            payload = '{"to_user_id": 1, "amount": 100}'
-            headers_str = '{"X-Timestamp": ""}'
-            script_path = os.path.join(proj_dir, "attacks/attack_replay.py")
-            result = subprocess.run(
-                ["python3", script_path, "--target", target_url, "--token", token,
-                 "--payload", payload, "--headers", headers_str],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                cwd=proj_dir
-            )
-            if result.returncode == 0:
-                return json_module.loads(result.stdout)
-            else:
-                return {"error": result.stderr}
+            # Récupérer les soldes AVANT l'attaque
+            from_user = get_user(from_user_id)
+            to_user = get_user(to_user_id)
+            
+            if not from_user or not to_user:
+                return {"error": "Users not found"}
+            
+            balance_before_from = from_user['balance']
+            balance_before_to = to_user['balance']
+            
+            old_timestamp = "2026-01-01T10:00:00"  # Timestamp expiré
+            
+            try:
+                if is_v2:
+                    # V2: Essayer avec un vieux timestamp
+                    # Appel direct au transaction_service (port 8003)
+                    url = f"http://127.0.0.1:8003/v2/transfer"
+                    headers = {
+                        "Authorization": f"Bearer {token}",
+                        "X-Timestamp": old_timestamp
+                    }
+                    payload = {"to_user_id": to_user_id, "amount": amount}
+                    
+                    response = requests.post(url, json=payload, headers=headers, timeout=5)
+                    
+                    if response.status_code == 403 or response.status_code == 400:
+                        return {
+                            "success": False,
+                            "message": f"✅ REPLAY ATTACK BLOCKED! Expired timestamp rejected (age > 10s).",
+                            "details": {
+                                "from_user_id": from_user_id,
+                                "to_user_id": to_user_id,
+                                "amount": amount,
+                                "old_timestamp": old_timestamp,
+                                "status_code": response.status_code,
+                                "protection": "Timestamp verification (max 10s age)",
+                                "severity": "PROTECTED"
+                            }
+                        }
+                else:
+                    # V1: Envoyer la même requête DEUX FOIS
+                    # Appel direct au transaction_service (port 8003)
+                    url = f"http://127.0.0.1:8003/v1/transfer"
+                    payload = {"to_user_id": to_user_id, "amount": amount, "from_user_id": from_user_id}
+                    
+                    # Première requête
+                    resp1 = requests.post(url, json=payload, timeout=5)
+                    # Deuxième requête (replay)
+                    resp2 = requests.post(url, json=payload, timeout=5)
+                    
+                    if resp1.status_code == 200 and resp2.status_code == 200:
+                        # Vérifier les soldes APRÈS
+                        from shared.storage import get_user
+                        from_user_after = get_user(from_user_id)
+                        to_user_after = get_user(to_user_id)
+                        
+                        total_transferred = balance_before_from - from_user_after['balance']
+                        
+                        return {
+                            "success": True,
+                            "message": f"🚨 REPLAY ATTACK SUCCESSFUL! Same transfer executed {2} times (user {from_user_id} → user {to_user_id}, {amount} FCFA each)!",
+                            "details": {
+                                "from_user_id": from_user_id,
+                                "from_username": from_user['username'],
+                                "to_user_id": to_user_id,
+                                "to_username": to_user['username'],
+                                "amount_per_transfer": amount,
+                                "number_of_replays": 2,
+                                "total_stolen": amount * 2,
+                                "balance_before": balance_before_from,
+                                "balance_after": from_user_after['balance'],
+                                "actual_loss": total_transferred,
+                                "vulnerability": "No timestamp verification - same request accepted multiple times",
+                                "severity": "CRITICAL"
+                            }
+                        }
+            except Exception as e:
+                return {"error": f"Replay attack failed: {str(e)}"}
         
         else:
-            return {"error": f"Unknown script: {script_name}"}
+            return {"error": f"Unknown attack script: {script_name}"}
     
-    except subprocess.TimeoutExpired as e:
-        print(f"DEBUG: Timeout occurred: {str(e)}")
-        return {"error": f"Simulation timeout after 600 seconds"}
     except Exception as e:
-        print(f"DEBUG: Exception: {str(e)}")
+        print(f"DEBUG: Exception in simulation: {str(e)}")
         return {"error": f"Simulation error: {str(e)}"}
 
 # ============================================================================
@@ -561,121 +700,10 @@ async def run_security_audit(request: Request):
 @app.post("/system/attack_audit")
 async def attack_audit(request: Request):
     """
-    Retourne un audit de sécurité SPÉCIFIQUE au type d'attaque exécutée
-    Cela permet d'afficher UNIQUEMENT les informations pertinentes à l'attaque
-    sans mélanger les infos sur d'autres types de vulnérabilités
+    Endpoint désactivé - L'audit détaillé n'est plus affiché
+    Retourne seulement un message simple de confirmation
     """
-    try:
-        data = await request.json()
-        attack_type = data.get('attack_type', '').lower()
-        version = data.get('version', 'v1').lower()
-        is_v1 = (version == 'v1')
-        
-        # =====================================================================
-        # BOLA ATTACK AUDIT (Broken Object Level Authorization)
-        # =====================================================================
-        if attack_type == 'bola':
-            if is_v1:
-                return {
-                    "title": "[ALERT] BOLA - Acces sans Authentification",
-                    "severity": "CRITIQUE 🔴",
-                    "description": "L'API V1 n'exige PAS de JWT pour accéder aux données utilisateur",
-                    "impact": {
-                        "data_stolen": ["IBAN", "Adresse", "Téléphone", "Email"],
-                        "risk_level": "CRITIQUE - Accès à données sensibles"
-                    },
-                    "root_causes": [
-                        "[FAILED] Pas de verification JWT",
-                        "[FAILED] Pas de verification de propriete (ownership)",
-                        "[FAILED] N'importe quel ID peut etre acces"
-                    ],
-                    "attack_scenario": "Marmoha vole les données IBAN/Adresse de Rachidatou sans authentification"
-                }
-            else:
-                return {
-                    "title": "[OK] BOLA - Protege par JWT et Ownership Check",
-                    "severity": "SÉCURISÉ ✅",
-                    "description": "L'API V2 implémente JWT + vérification de propriété",
-                    "protections": [
-                        "[OK] JWT obligatoire - Seuls les utilisateurs authentifies peuvent acceder",
-                        "[OK] Ownership check - Chaque utilisateur peut UNIQUEMENT voir ses propres donnees",
-                        "[OK] Donnees sensibles masquees (IBAN: SN76***)"
-                    ],
-                    "result": "Marmoha ne peut PAS accéder aux données de Rachidatou"
-                }
-        
-        # =====================================================================
-        # BRUTE FORCE ATTACK AUDIT (Rate Limiting / DoS)
-        # =====================================================================
-        elif attack_type == 'bruteforce':
-            if is_v1:
-                return {
-                    "title": "[ALERT] BRUTE FORCE - Aucune Limitation de Debit",
-                    "severity": "HAUTE 🟠",
-                    "description": "L'API V1 accepte un nombre ILLIMITÉ de requêtes",
-                    "impact": {
-                        "requests_accepted": "20/20 requêtes acceptées",
-                        "risk_level": "HAUTE - Vulnérable aux attaques DoS"
-                    },
-                    "root_causes": [
-                        "[FAILED] Pas de rate limiting",
-                        "[FAILED] Pas de throttling par IP",
-                        "[FAILED] Pas de CAPTCHA ou verification"
-                    ],
-                    "attack_scenario": "Attaquant peut envoyer 1000s de requêtes par seconde sans blocage"
-                }
-            else:
-                return {
-                    "title": "[OK] BRUTE FORCE - Limite a 5 requetes/minute",
-                    "severity": "SÉCURISÉ ✅",
-                    "description": "L'API V2 implémente un rate limiting strict",
-                    "protections": [
-                        "[OK] Rate limiting: 5 requetes par minute maximum",
-                        "[OK] HTTP 429 (Too Many Requests) apres le seuil",
-                        "[OK] Throttling par IP + par utilisateur"
-                    ],
-                    "result": "Après 5 requêtes, l'attaquant reçoit HTTP 429 - Accès bloqué"
-                }
-        
-        # =====================================================================
-        # REPLAY ATTACK AUDIT (Session/Transaction Replay)
-        # =====================================================================
-        elif attack_type == 'replay':
-            if is_v1:
-                return {
-                    "title": "[ALERT] REPLAY ATTACK - Pas de Validation Timestamp",
-                    "severity": "CRITIQUE 🔴",
-                    "description": "L'API V1 accepte les ANCIENNES requêtes avec timestamps expirés",
-                    "impact": {
-                        "old_request_accepted": "Requête de 15+ secondes acceptée",
-                        "risk_level": "CRITIQUE - Double dépense possible"
-                    },
-                    "root_causes": [
-                        "[FAILED] Pas de validation de timestamp",
-                        "[FAILED] Pas de nonce ou ID d'idempotence",
-                        "[FAILED] Pas de signature temporelle"
-                    ],
-                    "attack_scenario": "Attaquant capture une requête de transfert d'argent et la renvoie plusieurs fois (double dépense)"
-                }
-            else:
-                return {
-                    "title": "[OK] REPLAY ATTACK - Protege par Timestamp Validation",
-                    "severity": "SÉCURISÉ ✅",
-                    "description": "L'API V2 valide que les timestamps sont RÉCENTS (max 10 secondes)",
-                    "protections": [
-                        "[OK] Verification du timestamp X-Timestamp",
-                        "[OK] Valide UNIQUEMENT si moins de 10 secondes",
-                        "[OK] HTTP 403 Forbidden pour les requetes expirees",
-                        "[OK] Previent la double depense"
-                    ],
-                    "result": "Requête expirée rejetée avec HTTP 403 - Attaque bloquée"
-                }
-        
-        else:
-            return {"error": f"Type d'attaque unknown: {attack_type}"}
-            
-    except Exception as e:
-        return {"error": str(e)}
+    return {"message": "Audit data not displayed - Results shown in attack execution"}
 
 # ============================================================================
 # AUTOMATED TESTING ENDPOINT (DAST)
@@ -853,6 +881,26 @@ async def info():
             "audit": ["/audit/logs", "/audit/logs/{user_id}"],
             "health": ["/health", "/services", "/info"]
         }
+    }
+
+@app.get("/debug/openapi-check")
+async def debug_openapi():
+    """Endpoint de debug pour vérifier la génération du schéma OAuth2"""
+    # Forcer la régénération
+    app.openapi_schema = None
+    schema = app.openapi()
+    
+    security_schemes = schema.get("components", {}).get("securitySchemes", {})
+    
+    return {
+        "has_oauth2": bool(security_schemes),
+        "security_schemes": security_schemes,
+        "routes_using_oauth2": [
+            f"{method.upper()} {path}" 
+            for path, methods in schema.get("paths", {}).items()
+            for method, details in methods.items()
+            if isinstance(details, dict) and details.get("security")
+        ]
     }
 
 # ============================================================================

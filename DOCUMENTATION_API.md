@@ -110,7 +110,7 @@ Authorization: Bearer <JWT_TOKEN>
 ```
 - JWT obligatoire
 - Vérification que l'utilisateur demande son propre profil
-- Données sensibles enmasquées ou supprimées
+- Données sensibles masquées ou supprimées
 - **Résultat**: Accès refusé à données d'autres utilisateurs
 
 ---

@@ -77,11 +77,18 @@ def get_current_user(authorization: Optional[str] = Header(None)):
     if not payload:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     
-    user_id = payload.get("sub")
+    # Utiliser 'user_id' du payload au lieu de 'sub' car OAuth2 met username dans 'sub'
+    user_id = payload.get("user_id") or payload.get("sub")
     if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token payload")
     
-    user = get_user(int(user_id))
+    # Convertir en int si c'est une string numérique
+    try:
+        user_id = int(user_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=401, detail="Invalid user_id in token")
+    
+    user = get_user(user_id)
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
     

@@ -4,7 +4,7 @@
 		{
 			"label": "Restart ESMTbanqueSecure Services",
 			"type": "shell",
-			"command": "cd '/Users/a/Documents/CoursMaster1_ESMT/Course_Programmation_Network/prog 2' && python3 services/auth_service/main.py & sleep 1 && python3 services/user_service/main.py & sleep 1 && python3 services/transaction_service/main.py & sleep 1 && python3 gateway/main.py",
+			"command": "cd '${workspaceFolder}' && python3 services/auth_service/main.py & sleep 1 && python3 services/user_service/main.py & sleep 1 && python3 services/transaction_service/main.py & sleep 1 && python3 gateway/main.py",
 			"isBackground": true,
 			"problemMatcher": []
 		},
@@ -41,7 +41,7 @@
 		{
 			"label": "Restart Frontend Server",
 			"type": "shell",
-			"command": "ps aux | grep ':3000\\|python.*3000' | grep -v grep | awk '{print $2}' | xargs kill -9 2>/dev/null; sleep 1; cd '/Users/a/Documents/CoursMaster1_ESMT/Course_Programmation_Network/prog 2/frontend' && python3 -m http.server 3000 --bind 127.0.0.1 > /tmp/frontend.log 2>&1 &",
+			"command": "ps aux | grep ':3000\\|python.*3000' | grep -v grep | awk '{print $2}' | xargs kill -9 2>/dev/null; sleep 1; cd '${workspaceFolder}/frontend' && python3 -m http.server 3000 --bind 127.0.0.1 > /tmp/frontend.log 2>&1 &",
 			"problemMatcher": []
 		},
 		{

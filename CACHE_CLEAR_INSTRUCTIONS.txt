@@ -1,0 +1,58 @@
+╔══════════════════════════════════════════════════════════════╗
+║   INSTRUCTIONS POUR VIDER LE CACHE DU NAVIGATEUR            ║
+╚══════════════════════════════════════════════════════════════╝
+
+🔴 PROBLÈME : Vous voyez encore "📋 AUDIT DE SÉCURITÉ MESSAGE: ..."
+
+✅ SOLUTION : Le code a été nettoyé, mais votre navigateur utilise 
+              l'ancienne version en cache.
+
+📋 ÉTAPES À SUIVRE :
+
+1. Sur Chrome/Safari (Mac) :
+   Appuyez sur : Cmd + Shift + R
+   
+   OU
+   
+   Ouvrez : Vue → Développeur → Vider les caches
+   Puis : Cmd + R pour recharger
+
+2. Sur Firefox (Mac) :
+   Appuyez sur : Cmd + Shift + R
+   
+   OU
+   
+   Ouvrez les DevTools (Cmd + Option + I)
+   Clic droit sur le bouton Recharger → "Vider le cache et recharger"
+
+3. Vérification :
+   ✓ Ouvrez http://127.0.0.1:3000
+   ✓ Allez dans "Laboratoire d'Attaques"
+   ✓ Lancez une attaque BOLA, Brute Force ou Replay
+   ✓ Vous devriez voir UNIQUEMENT les résultats en temps réel
+   ✓ AUCUN message "AUDIT DE SÉCURITÉ" ne doit apparaître
+
+🎯 CE QUE VOUS DEVEZ VOIR MAINTENANT :
+
+▶ BOLA Attack :
+  - Message rouge "🚨 ATTAQUE BOLA RÉUSSIE!" (V1)
+  - OU Message vert "✅ ATTAQUE BOLA BLOQUÉE!" (V2)
+  - Données volées affichées clairement (nom, IBAN, email, etc.)
+  - AUCUN JSON brut
+
+▶ Brute Force Attack :
+  - Progression en temps réel des tentatives
+  - Message rouge clignotant quand mot de passe trouvé
+  - "🚨 MOT DE PASSE TROUVÉ: hacker123"
+  - AUCUN JSON brut
+
+▶ Replay Attack :
+  - Message rouge "🚨 ATTAQUE REPLAY RÉUSSIE!" (V1)
+  - OU Message vert "✅ ATTAQUE REPLAY BLOQUÉE!" (V2)
+  - Détails de la transaction dupliquée
+  - AUCUN JSON brut
+
+════════════════════════════════════════════════════════════════
+
+Si après le hard refresh vous voyez ENCORE l'audit, contactez-moi 
+avec une capture d'écran.
